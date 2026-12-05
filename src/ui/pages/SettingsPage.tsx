@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { db } from '@/db/db';
 import { exportBackup, importBackup } from '@/db/backup';
-import type { CaretStyle, FontSize, KeyboardLayout, SoundProfile } from '@/db/types';
+import { KEYBOARD_LAYOUTS, type CaretStyle, type FontSize, type SoundProfile } from '@/db/types';
 import { useRunStore } from '@/state/runStore';
 import { useSettings } from '@/state/settingsStore';
 import { useToasts } from '@/state/toastStore';
@@ -249,8 +249,8 @@ export function SettingsPage() {
       )}
 
       <Row label={t('settings.keyboardLayout')}>
-        <div className="flex gap-2">
-          {(['azerty', 'qwerty'] as const satisfies readonly KeyboardLayout[]).map((layout) => (
+        <div className="flex flex-wrap gap-2">
+          {KEYBOARD_LAYOUTS.map((layout) => (
             <button
               key={layout}
               type="button"

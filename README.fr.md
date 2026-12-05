@@ -32,7 +32,7 @@
 | 🏆 **Challenger** — `/challenger` | La ranked : 10 textes officiels par langue (français, anglais) **et** par langage (C, Python, TypeScript, Rust, Bash), curseur fantôme PB + écart temps réel |
 | 🏅 **Succès** — `/achievements` | 28 succès en 6 catégories |
 | 📊 **Classements** — `/leaderboard` | Top 10 local par mode/langue/texte + records personnels |
-| 📈 **Stats** — `/stats` | WPM et précision moyens sur 30 jours par langue, séries de jeu et heatmap clavier (AZERTY / QWERTY) |
+| 📈 **Stats** — `/stats` | WPM et précision moyens sur 30 jours par langue, séries de jeu et heatmap clavier (AZERTY / QWERTY / QWERTZ) |
 | ⚙️ **Réglages** — `/settings` | Mode Zen, curseur fantôme PB, taille de police, style de curseur, 3 profils sonores Web Audio, export/import JSON |
 | 📱 **PWA hors-ligne** | Manifeste + Service Worker généré au build : installable et 100 % utilisable sans connexion |
 

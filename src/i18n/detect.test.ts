@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { detectUiLanguage } from './detect';
+import { detectKeyboardLayout, detectUiLanguage } from './detect';
 
 const original = navigator.language;
 
@@ -28,5 +28,28 @@ describe('detectUiLanguage', () => {
   it("retourne l'anglais pour toute autre langue", () => {
     stub('de-DE');
     expect(detectUiLanguage()).toBe('en');
+  });
+});
+
+describe('detectKeyboardLayout', () => {
+  it('détecte QWERTZ pour les locales suisses (fr-CH, de-CH, it-CH) et germanophones', () => {
+    for (const locale of ['fr-CH', 'de-CH', 'it-CH', 'de-DE', 'de-AT']) {
+      stub(locale);
+      expect(detectKeyboardLayout()).toBe('qwertz');
+    }
+  });
+
+  it('détecte AZERTY pour la France et la Belgique', () => {
+    for (const locale of ['fr', 'fr-FR', 'fr-BE']) {
+      stub(locale);
+      expect(detectKeyboardLayout()).toBe('azerty');
+    }
+  });
+
+  it('détecte QWERTY pour fr-CA et les autres locales', () => {
+    for (const locale of ['fr-CA', 'en-US', 'en-GB']) {
+      stub(locale);
+      expect(detectKeyboardLayout()).toBe('qwerty');
+    }
   });
 });

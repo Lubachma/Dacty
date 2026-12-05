@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { detectUiLanguage } from '@/i18n/detect';
+import { detectKeyboardLayout, detectUiLanguage } from '@/i18n/detect';
+import { KEYBOARD_LAYOUTS } from './types';
 
 // Maximum safe JS Date range (±8.64e15 ms): guarantees Intl.DateTimeFormat never throws RangeError
 const MAX_DATE_MS = 8_640_000_000_000_000;
@@ -22,7 +23,7 @@ export const profileSchema = z.object({
   fontSize: z.enum(['sm', 'md', 'lg']).default('md'),
   caretStyle: z.enum(['bar', 'block', 'underline']).default('bar'),
   showGhost: z.boolean().default(true),
-  keyboardLayout: z.enum(['azerty', 'qwerty']).default(() => (detectUiLanguage() === 'fr' ? 'azerty' : 'qwerty')),
+  keyboardLayout: z.enum(KEYBOARD_LAYOUTS).default(() => detectKeyboardLayout()),
   createdAt: z.number().int().min(0).max(MAX_DATE_MS),
   lastActiveAt: z.number().int().min(0).max(MAX_DATE_MS),
 });

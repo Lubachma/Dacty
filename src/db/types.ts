@@ -6,7 +6,8 @@ export type GameMode = 'free' | 'challenger' | 'daily';
 export type FontSize = 'sm' | 'md' | 'lg';
 export type CaretStyle = 'bar' | 'block' | 'underline';
 export type SoundProfile = 'soft' | 'thock' | 'clicky';
-export type KeyboardLayout = 'azerty' | 'qwerty';
+export const KEYBOARD_LAYOUTS = ['azerty', 'qwerty', 'qwertz'] as const;
+export type KeyboardLayout = (typeof KEYBOARD_LAYOUTS)[number];
 
 export interface RunRecord {
   id?: number;

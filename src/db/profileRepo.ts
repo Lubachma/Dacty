@@ -1,7 +1,7 @@
 import { db } from './db';
 import { profileSchema } from './schemas';
 import type { Profile } from './types';
-import { detectUiLanguage } from '@/i18n/detect';
+import { detectKeyboardLayout, detectUiLanguage } from '@/i18n/detect';
 
 export const DEFAULT_PROFILE: Profile = {
   id: 'default',
@@ -16,7 +16,7 @@ export const DEFAULT_PROFILE: Profile = {
   fontSize: 'md',
   caretStyle: 'bar',
   showGhost: true,
-  keyboardLayout: detectUiLanguage() === 'fr' ? 'azerty' : 'qwerty',
+  keyboardLayout: detectKeyboardLayout(),
   createdAt: 0,
   lastActiveAt: 0,
 };

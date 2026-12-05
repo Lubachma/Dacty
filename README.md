@@ -32,7 +32,7 @@
 | 🏆 **Challenger** — `/challenger` | The ranked mode: 10 official texts per language (French, English) **and** per programming language (C, Python, TypeScript, Rust, Bash), PB ghost cursor + live pace delta |
 | 🏅 **Achievements** — `/achievements` | 28 achievements in 6 categories |
 | 📊 **Leaderboards** — `/leaderboard` | Local top 10 per mode/language/text + personal records |
-| 📈 **Stats** — `/stats` | Average WPM and accuracy over 30 days by language, play streaks and AZERTY / QWERTY weak-keys heatmap |
+| 📈 **Stats** — `/stats` | Average WPM and accuracy over 30 days by language, play streaks and AZERTY / QWERTY / QWERTZ weak-keys heatmap |
 | ⚙️ **Settings** — `/settings` | Zen mode, PB ghost cursor, font size, caret style, 3 Web Audio sound profiles, JSON backup export/import |
 | 📱 **Offline PWA** | Web manifest + build-generated Service Worker: installable and 100 % offline-ready |
 

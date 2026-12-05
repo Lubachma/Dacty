@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { KEY_STAT_MIN_SAMPLES, rankWeakKeys, type KeyStat } from '@/engine/keyStats';
-import type { KeyboardLayout } from '@/db/types';
+import { KEYBOARD_LAYOUTS, type KeyboardLayout } from '@/db/types';
 import { useT } from '@/i18n';
 
 const LAYOUTS: Record<KeyboardLayout, string[][]> = {
@@ -16,6 +16,13 @@ const LAYOUTS: Record<KeyboardLayout, string[][]> = {
     ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
     ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';'],
     ['z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '/'],
+  ],
+  // Swiss QWERTZ (CH-FR): includes direct accent keys (è, é, à) and apostrophe
+  qwertz: [
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', "'"],
+    ['q', 'w', 'e', 'r', 't', 'z', 'u', 'i', 'o', 'p', 'è'],
+    ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'é', 'à'],
+    ['y', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '-'],
   ],
 };
 
@@ -62,8 +69,8 @@ export function KeyboardHeatmap({ stats, layout, onLayoutChange }: KeyboardHeatm
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
           {t('stats.heatmapTitle')}
         </h2>
-        <div role="group" aria-label={t('settings.keyboardLayout')} className="flex gap-1.5">
-          {(['azerty', 'qwerty'] as const).map((l) => (
+        <div role="group" aria-label={t('settings.keyboardLayout')} className="flex flex-wrap gap-1.5">
+          {KEYBOARD_LAYOUTS.map((l) => (
             <button
               key={l}
               type="button"

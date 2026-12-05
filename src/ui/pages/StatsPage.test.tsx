@@ -40,9 +40,10 @@ describe('StatsPage', () => {
     expect(await screen.findByText('40.0')).toBeInTheDocument();
   });
 
-  it('affiche la carte des touches faibles et bascule AZERTY / QWERTY', async () => {
+  it('affiche la carte des touches faibles et bascule AZERTY / QWERTY / QWERTZ', async () => {
     await db.keyStats.bulkPut([
       { key: 'a', hits: 8, misses: 4, totalMs: 1600, timed: 8 },
+      { key: 'é', hits: 5, misses: 3, totalMs: 1200, timed: 5 },
       { key: 'e', hits: 20, misses: 0, totalMs: 2000, timed: 20 },
     ]);
     render(<MemoryRouter><StatsPage /></MemoryRouter>);
@@ -50,5 +51,11 @@ describe('StatsPage', () => {
     expect(screen.getByRole('link', { name: 'Travailler mes touches faibles' })).toHaveAttribute('href', '/play?mode=weak');
     await userEvent.click(screen.getByRole('button', { name: 'qwerty' }));
     expect(screen.getByRole('button', { name: 'qwerty' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'qwertz' }));
+    expect(screen.getByRole('button', { name: 'qwertz' })).toHaveAttribute('aria-pressed', 'true');
+    // Swiss QWERTZ exposes direct accent keys (é, è, à)
+    expect(document.querySelector('[data-key="é"]')).not.toBeNull();
+    expect(document.querySelector('[data-key="è"]')).not.toBeNull();
+    expect(document.querySelector('[data-key="à"]')).not.toBeNull();
   });
 });
