@@ -34,4 +34,18 @@ describe('contraste du thème (WCAG AA, lu depuis index.css)', () => {
     expect(ratio(token(light, 'accent'), token(light, 'bg'))).toBeGreaterThanOrEqual(4.5);
     expect(ratio('#ffffff', token(light, 'accent-strong'))).toBeGreaterThanOrEqual(4.5);
   });
+
+  it('badges de tiers : texte sur fond ≥ 4,5:1 en sombre et en clair', () => {
+    const tiers = ['bronze', 'argent', 'or', 'platine', 'diamant', 'challenger'] as const;
+    for (const tier of tiers) {
+      expect(
+        ratio(token(root, `tier-${tier}-fg`), token(root, `tier-${tier}-bg`)),
+        `dark tier ${tier}`,
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        ratio(token(light, `tier-${tier}-fg`), token(light, `tier-${tier}-bg`)),
+        `light tier ${tier}`,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });

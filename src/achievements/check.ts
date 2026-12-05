@@ -22,7 +22,7 @@ export function computeStreak(dates: number[], now: number): number {
   return streak;
 }
 
-export async function buildContext(newRun: RunRecord): Promise<AchievementContext> {
+export async function buildContext(newRun: RunRecord, now = newRun.date): Promise<AchievementContext> {
   const [runs, fr, en, c, python] = await Promise.all([
     allRuns(), getProgress('fr'), getProgress('en'), getProgress('c'), getProgress('python'),
   ]);
@@ -30,9 +30,9 @@ export async function buildContext(newRun: RunRecord): Promise<AchievementContex
     newRun,
     runs,
     totalChars: runs.reduce((sum, r) => sum + r.chars, 0),
-    streakDays: computeStreak(runs.map((r) => r.date), Date.now()),
+    streakDays: computeStreak(runs.map((r) => r.date), now),
     progress: { fr, en, c, python },
-    now: Date.now(),
+    now,
   };
 }
 

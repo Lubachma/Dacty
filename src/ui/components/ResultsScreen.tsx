@@ -14,11 +14,12 @@ const RECORD_KEYS: Record<RecordKind, TranslationKey> = {
 
 interface ResultsScreenProps {
   result: RunResult;
+  source?: string;
   onReplay: () => void;
   onExit: () => void;
 }
 
-export function ResultsScreen({ result, onReplay, onExit }: ResultsScreenProps) {
+export function ResultsScreen({ result, source, onReplay, onExit }: ResultsScreenProps) {
   const lang = useUiLanguage();
   const t = useT();
   const { run } = result;
@@ -41,15 +42,44 @@ export function ResultsScreen({ result, onReplay, onExit }: ResultsScreenProps) 
           <p className="text-xs uppercase tracking-wide text-muted">{t('results.time')}</p>
           <p className="font-type text-4xl font-extrabold">{(run.durationMs / 1000).toFixed(1)} s</p>
         </div>
-        <div>
-          <p className="text-xs uppercase tracking-wide text-muted">{t('results.points')}</p>
-          <p className="font-type text-4xl font-extrabold">{run.points}</p>
-        </div>
+        {run.mode === 'challenger' ? (
+          <div>
+            <p className="text-xs uppercase tracking-wide text-muted">{t('results.points')}</p>
+            <p className="font-type text-4xl font-extrabold">{run.points}</p>
+          </div>
+        ) : (
+          <div>
+            <p className="text-xs uppercase tracking-wide text-muted">{t('results.errors')}</p>
+            <p className="font-type text-4xl font-extrabold">{run.errors}</p>
+            <p className="text-xs text-muted">{t('results.backspaces', { count: run.backspaces })}</p>
+          </div>
+        )}
       </div>
+
+      {run.mode === 'challenger' && (
+        <div className="flex flex-wrap gap-3 text-xs text-muted">
+          <span>{t('results.errors')} : <strong className="font-type text-text">{run.errors}</strong></span>
+          <span>·</span>
+          <span>{t('results.backspaces', { count: run.backspaces })}</span>
+          <span>·</span>
+          <span>{run.chars}{t('unit.chars')}</span>
+        </div>
+      )}
+
+      {source && (
+        <p className="text-sm italic text-muted">— {source}</p>
+      )}
 
       <div>
         <p className="mb-1 text-xs uppercase tracking-wide text-muted">{t('results.wpmPerSecond')}</p>
-        <Sparkline data={result.timeline} width={560} height={64} label={t('results.sparklineAria')} />
+        <Sparkline
+          data={result.timeline}
+          width={560}
+          height={64}
+          label={t('results.sparklineAria')}
+          unit=" WPM"
+          showRange
+        />
       </div>
 
       {result.newRecords.length > 0 && (

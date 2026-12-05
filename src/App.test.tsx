@@ -48,4 +48,10 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument();
     expect(document.title).toBe('Settings · Dacty');
   });
+
+  it('redirige une route inconnue vers la page d’accueil', async () => {
+    window.history.pushState({}, '', '/route-inexistante');
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: /Dacty/ })).toBeInTheDocument();
+  });
 });

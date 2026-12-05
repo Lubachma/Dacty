@@ -48,4 +48,11 @@ describe('corpus', () => {
     expect(pickText('python', 'short').language).toBe('python');
     expect(pickText('c', 'long').length).toBe('long');
   });
+
+  it('pickText évite de retirer le même texte quand excludeId est fourni', () => {
+    const first = pickText('fr', 'quote');
+    for (let i = 0; i < 20; i++) {
+      expect(pickText('fr', 'quote', first.id).id).not.toBe(first.id);
+    }
+  });
 });

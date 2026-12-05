@@ -9,6 +9,7 @@ function beep(freq: number, durationMs: number, type: OscillatorType, gainValue:
   if (!enabled) return;
   try {
     ctx ??= new AudioContext();
+    if (ctx.state === 'suspended') void ctx.resume();
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;

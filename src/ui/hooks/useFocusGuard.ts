@@ -4,7 +4,7 @@ import { useSettings } from '@/state/settingsStore';
 import { nowMs } from '@/engine/clock';
 
 /** Pauses on window blur; invalidates the run if focus doesn't return within `focusTimeoutSec`. */
-export function useFocusGuard(): void {
+export function useFocusGuard(active = true): void {
   const status = useRunStore((s) => s.status);
   const timeoutSec = useSettings((s) => s.profile.focusTimeoutSec);
   // The timer lives in a ref: the effect re-runs on every status change
@@ -12,10 +12,17 @@ export function useFocusGuard(): void {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (status !== 'running' && status !== 'paused') return;
+    if (!active || status !== 'paused') {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    }
+    if (!active || (status !== 'running' && status !== 'paused')) return;
     const { pause, resume, invalidate } = useRunStore.getState();
     const onBlur = () => {
-      if (useRunStore.getState().status !== 'running') return;
+      const current = useRunStore.getState();
+      if (current.status !== 'running' || current.typing?.startedAt === null) return;
       pause();
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(invalidate, timeoutSec * 1000);
@@ -43,7 +50,7 @@ export function useFocusGuard(): void {
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [status, timeoutSec]);
+  }, [active, status, timeoutSec]);
 
   useEffect(
     () => () => {

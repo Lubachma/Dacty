@@ -23,4 +23,9 @@ describe('Sparkline', () => {
     expect(svg?.getAttribute('viewBox')).toBe('0 0 100 40');
     expect(svg?.hasAttribute('width')).toBe(false);
   });
+
+  it('rend un point visible quand il n’y a qu’une seule donnée', () => {
+    const { container } = render(<Sparkline data={[65]} width={100} height={40} label="Évolution du WPM" />);
+    expect(container.querySelector('circle')).not.toBeNull();
+  });
 });

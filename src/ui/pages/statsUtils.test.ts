@@ -32,9 +32,10 @@ describe('dailyAverages', () => {
     expect(stats[2].avgAccuracy).toBeCloseTo(0.95);
   });
 
-  it('ignore les runs plus vieilles que la fenêtre', () => {
+  it('ignore les runs plus vieilles que la fenêtre et les dates futures', () => {
     const old = new Date(2026, 4, 1, 8, 0).getTime();
-    const stats = dailyAverages([run(old, 99, 1)], 30, now);
+    const nextYearSameDay = new Date(2027, 5, 15, 8, 0).getTime();
+    const stats = dailyAverages([run(old, 99, 1), run(nextYearSameDay, 88, 1)], 30, now);
     expect(stats.every((s) => s.runs === 0)).toBe(true);
   });
 });

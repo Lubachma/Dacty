@@ -81,6 +81,7 @@ src/
 ├── db/            # Dexie: runs, profile, achievements, Challenger progression
 ├── achievements/  # 28 declarative achievements + unlock engine
 ├── game/          # end-of-run orchestration
+├── i18n/          # bilingual fr/en dictionaries and translation hooks
 ├── state/         # Zustand stores (run, settings, toasts)
 └── ui/            # components and pages
 ```

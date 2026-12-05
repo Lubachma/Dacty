@@ -31,8 +31,30 @@ describe('completeRun', () => {
     expect(result.run.points).toBe(Math.round(22.22 * 1.4));
     expect(result.run.chars).toBe(10);
     expect(result.run.noBackspace).toBe(true);
+    expect(Number.isInteger(result.run.durationMs)).toBe(true);
     expect(await allRuns()).toHaveLength(1);
-    expect(result.newRecords).toEqual(['wpm', 'accuracy', 'longest']); // 1st run
+    // 5.4s < 10s: accuracy record requires runs >= 10s (consistent with personalBests)
+    expect(result.newRecords).toEqual(['wpm', 'longest']);
+  });
+
+  it('accorde aussi le record de précision sur une 1re run >= 10 s et arrondit durationMs', async () => {
+    let s = createRun('ab');
+    s = typeChar(s, 'a', 1000.25);
+    s = typeChar(s, 'b', 11_000.85); // 10000.6ms
+    const result = await completeRun(s, config, 9999);
+    expect(result.run.durationMs).toBe(10_001);
+    expect(result.newRecords).toEqual(['wpm', 'longest', 'accuracy']);
+    expect(await allRuns()).toHaveLength(1);
+  });
+
+  it("exclut l'auto-indentation synthétique du calcul WPM final", async () => {
+    let s = createRun('a\n    b');
+    s = typeChar(s, 'a', 1000);
+    s = typeChar(s, '\n', 2000);
+    for (let i = 0; i < 4; i++) s = typeChar(s, ' ', 2000, true);
+    s = typeChar(s, 'b', 7000); // 3 typed chars in 6s -> (3/5)/0.1 = 6 WPM (not 14 WPM)
+    const result = await completeRun(s, config, 9999);
+    expect(result.run.wpm).toBeCloseTo(6, 1);
   });
 
   it('pénalise la précision si des erreurs ont été corrigées', async () => {

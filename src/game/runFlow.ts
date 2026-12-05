@@ -1,6 +1,6 @@
 import type { TypingState } from '@/engine/types';
 import { elapsedMs } from '@/engine/typingEngine';
-import { computeAccuracy, computeWpm, wpmTimeline } from '@/engine/stats';
+import { computeAccuracy, computeWpm, correctCharCount, wpmTimeline } from '@/engine/stats';
 import { challengerPoints } from '@/scoring/points';
 import type { Tier } from '@/scoring/league';
 import type { ChallengerProgress, GameMode, RunRecord } from '@/db/types';
@@ -17,6 +17,7 @@ export interface RunConfig {
   language: Language;
   textId: string;
   options: TextOptions;
+  source?: string;
 }
 
 export type RecordKind = 'wpm' | 'accuracy' | 'longest';
@@ -31,8 +32,9 @@ export interface RunResult {
 }
 
 export function buildRunRecord(state: TypingState, config: RunConfig, now: number): RunRecord {
-  const durationMs = elapsedMs(state, now);
-  const wpm = computeWpm(state.text.length, durationMs);
+  const rawDurationMs = elapsedMs(state, now);
+  const durationMs = Math.round(rawDurationMs);
+  const wpm = computeWpm(correctCharCount(state), rawDurationMs);
   const accuracy = computeAccuracy(state.keystrokes, state.errors);
   return {
     date: now,
@@ -67,7 +69,8 @@ export async function completeRun(state: TypingState, config: RunConfig, now: nu
     const bests = await personalBests();
     const newRecords: RecordKind[] = [];
     if (bests.bestWpm === null) {
-      newRecords.push('wpm', 'accuracy', 'longest');
+      newRecords.push('wpm', 'longest');
+      if (durationMs >= 10_000) newRecords.push('accuracy');
     } else {
       if (wpm > bests.bestWpm.wpm) newRecords.push('wpm');
       if (durationMs >= 10_000 && accuracy > (bests.bestAccuracy?.accuracy ?? 0)) {
@@ -88,10 +91,16 @@ export async function completeRun(state: TypingState, config: RunConfig, now: nu
       progress = r.progress;
     }
 
-    const ctx = await buildContext(run);
+    const ctx = await buildContext(run, now);
     const newAchievements = await unlockNew(ctx);
 
-    const timeline = wpmTimeline(state.events, state.startedAt ?? now, state.finishedAt ?? now);
+    const timeline = wpmTimeline(
+      state.events,
+      state.startedAt ?? now,
+      state.finishedAt ?? now,
+      1000,
+      state.pauses,
+    );
 
     return { run, timeline, newAchievements, tierUp, progress, newRecords };
   });

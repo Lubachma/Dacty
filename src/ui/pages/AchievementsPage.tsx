@@ -6,10 +6,11 @@ import { computeStreak } from '@/achievements/check';
 import { db } from '@/db/db';
 import { allRuns } from '@/db/runsRepo';
 import { getProgress } from '@/db/challengerRepo';
-import { pick, useDateFormatter, useT, useUiLanguage } from '@/i18n';
+import { localeFor, pick, useDateFormatter, useT, useUiLanguage } from '@/i18n';
 import type { TranslationKey } from '@/i18n/fr';
 import type { UiLanguage } from '@/i18n/types';
-import type { RunRecord } from '@/db/types';
+import type { ChallengerProgress, RunRecord } from '@/db/types';
+import type { Language } from '@/texts/types';
 
 const CATEGORIES: { id: AchievementCategory; key: TranslationKey }[] = [
   { id: 'vitesse', key: 'achievements.category.vitesse' },
@@ -26,6 +27,24 @@ const SYNTHETIC_RUN: RunRecord = {
   durationMs: 0, wpm: 0, accuracy: 1, points: 0, errors: 0, backspaces: 0, chars: 0, noBackspace: false,
 };
 
+const emptyProgress = (language: Language): ChallengerProgress => ({
+  language, bestByText: {}, total: 0, tier: null, tierHistory: [],
+});
+
+const EMPTY_CTX: AchievementContext = {
+  newRun: SYNTHETIC_RUN,
+  runs: [],
+  totalChars: 0,
+  streakDays: 0,
+  progress: {
+    fr: emptyProgress('fr'),
+    en: emptyProgress('en'),
+    c: emptyProgress('c'),
+    python: emptyProgress('python'),
+  },
+  now: 0,
+};
+
 function AchievementCard({ def, unlockedAt, ctx, lang }: {
   def: AchievementDef;
   unlockedAt: number | null;
@@ -34,6 +53,7 @@ function AchievementCard({ def, unlockedAt, ctx, lang }: {
 }) {
   const t = useT();
   const dateFmt = useDateFormatter({ dateStyle: 'medium' });
+  const locale = localeFor(lang);
   const progress = !unlockedAt && def.target && def.progress ? def.progress(ctx) : null;
   const pct = progress !== null && def.target ? Math.min(100, Math.round((progress / def.target) * 100)) : null;
   return (
@@ -52,7 +72,9 @@ function AchievementCard({ def, unlockedAt, ctx, lang }: {
             <div className="h-1.5 overflow-hidden rounded-full bg-line">
               <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
             </div>
-            <p className="mt-1 text-xs text-muted">{progress} / {def.target}</p>
+            <p className="mt-1 text-xs text-muted">
+              {progress.toLocaleString(locale)} / {def.target.toLocaleString(locale)}
+            </p>
           </div>
         )
       )}
@@ -67,26 +89,33 @@ export function AchievementsPage() {
   const [unlocked, setUnlocked] = useState<Map<string, number>>(new Map());
 
   useEffect(() => {
+    let active = true;
     void (async () => {
       try {
         const [runs, unlocks, fr, en, c, python] = await Promise.all([
           allRuns(), db.achievements.toArray(),
           getProgress('fr'), getProgress('en'), getProgress('c'), getProgress('python'),
         ]);
+        if (!active) return;
         setUnlocked(new Map(unlocks.map((u) => [u.id, u.unlockedAt])));
         const sorted = runs.slice().sort((a, b) => a.date - b.date);
+        const now = Date.now();
         setCtx({
           newRun: sorted[sorted.length - 1] ?? SYNTHETIC_RUN,
           runs,
           totalChars: runs.reduce((s, r) => s + r.chars, 0),
-          streakDays: computeStreak(runs.map((r) => r.date), Date.now()),
+          streakDays: computeStreak(runs.map((r) => r.date), now),
           progress: { fr, en, c, python },
-          now: Date.now(),
+          now,
         });
       } catch {
-        // IndexedDB unavailable: the page stays at 0 / N
+        // IndexedDB unavailable: show all achievements as locked (0 / N)
+        if (active) setCtx(EMPTY_CTX);
       }
     })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (

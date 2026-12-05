@@ -62,4 +62,14 @@ describe('SettingsPage', () => {
     expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument();
     expect(screen.getByText('Interface language')).toBeInTheDocument();
   });
+
+  it('permet d’effacer et ressaisir le délai d’invalidation (focusTimeoutSec)', async () => {
+    render(<MemoryRouter><SettingsPage /></MemoryRouter>);
+    const input = await screen.findByLabelText("Délai d'invalidation");
+    await userEvent.clear(input);
+    await userEvent.type(input, '15');
+    await userEvent.tab();
+    expect(useSettings.getState().profile.focusTimeoutSec).toBe(15);
+    expect((await getProfile()).focusTimeoutSec).toBe(15);
+  });
 });

@@ -11,6 +11,17 @@ export default defineConfig(({ mode }) => ({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-router'],
+          motion: ['framer-motion'],
+          data: ['dexie', 'zod', 'zustand'],
+        },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,

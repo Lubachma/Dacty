@@ -136,6 +136,73 @@ describe('TypingArea', () => {
     await userEvent.keyboard('{Tab}');
     expect(document.activeElement).toBe(input);
   });
+
+  it('attend la fin de la composition IME (touches mortes) avant d’émettre', () => {
+    const onChar = vi.fn();
+    render(<TypingArea state={createRun('ê')} onChar={onChar} onBackspace={() => {}} />);
+    const input = screen.getByLabelText('Zone de saisie') as HTMLInputElement;
+    fireEvent.compositionStart(input);
+    fireEvent.change(input, { target: { value: '^' } });
+    expect(onChar).not.toHaveBeenCalled();
+    input.value = 'ê';
+    fireEvent.compositionEnd(input);
+    expect(onChar).toHaveBeenCalledTimes(1);
+    expect(onChar).toHaveBeenCalledWith('ê');
+    expect(input.value).toBe('');
+  });
+
+  it('déclenche onBackspaceWord sur Ctrl+Backspace et onRestartShortcut sur Échap', async () => {
+    const onBackspaceWord = vi.fn();
+    const onRestartShortcut = vi.fn();
+    render(
+      <TypingArea
+        state={createRun('foo bar')}
+        onChar={() => {}}
+        onBackspace={() => {}}
+        onBackspaceWord={onBackspaceWord}
+        onRestartShortcut={onRestartShortcut}
+      />,
+    );
+    const input = screen.getByLabelText('Zone de saisie');
+    input.focus();
+    fireEvent.keyDown(input, { key: 'Backspace', ctrlKey: true });
+    expect(onBackspaceWord).toHaveBeenCalledOnce();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(onRestartShortcut).toHaveBeenCalledOnce();
+  });
+
+  it('appelle onResume au clic quand la zone est en pause', async () => {
+    const onResume = vi.fn();
+    render(
+      <TypingArea state={createRun('ab')} disabled onChar={() => {}} onBackspace={() => {}} onResume={onResume} />,
+    );
+    await userEvent.click(screen.getByTestId('typing-area'));
+    expect(onResume).toHaveBeenCalledOnce();
+  });
+
+  it('affiche un indice en fin de texte si une erreur antérieure bloque la fin', () => {
+    let s = createRun('ab');
+    s = typeChar(s, 'x', 1000);
+    s = typeChar(s, 'b', 1100);
+    render(<TypingArea state={s} onChar={() => {}} onBackspace={() => {}} source="Voltaire" />);
+    expect(screen.getByRole('status')).toHaveTextContent(/Backspace/);
+    expect(screen.getByText('— Voltaire')).toBeInTheDocument();
+  });
+
+  it('ne recrée pas ResizeObserver quand seul le curseur avance', () => {
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    vi.stubGlobal('ResizeObserver', class {
+      observe = observe;
+      disconnect = disconnect;
+    });
+    const s0 = createRun('ab');
+    const s1 = typeChar(s0, 'a', 1000);
+    const { rerender } = render(<TypingArea state={s0} onChar={() => {}} onBackspace={() => {}} />);
+    rerender(<TypingArea state={s1} onChar={() => {}} onBackspace={() => {}} />);
+    expect(observe).toHaveBeenCalledTimes(1);
+    expect(disconnect).not.toHaveBeenCalled();
+  });
 });
 
 describe('computeCaret', () => {

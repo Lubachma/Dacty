@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '@/db/db';
+import { allRuns } from '@/db/runsRepo';
 import { useRunStore } from './runStore';
 import { ALL_OPTIONS_ON } from '@/texts/normalize';
 
@@ -21,7 +22,7 @@ describe('runStore', () => {
     expect(useRunStore.getState().typing?.cursor).toBe(0);
   });
 
-  it('termine la run et remplit le résultat', async () => {
+  it('termine la run, remplit le résultat et reste lisible via allRuns', async () => {
     useRunStore.getState().start(config, 'ab');
     useRunStore.getState().key('a');
     useRunStore.getState().key('b');
@@ -29,6 +30,16 @@ describe('runStore', () => {
     await vi.waitFor(() => expect(useRunStore.getState().result).not.toBeNull());
     expect(useRunStore.getState().result?.run.chars).toBe(2);
     expect(useRunStore.getState().result?.run.mode).toBe('free');
+    expect(await allRuns()).toHaveLength(1);
+  });
+
+  it("ne met pas en pause avant la première frappe et gère backspaceWord", () => {
+    useRunStore.getState().start(config, 'hello world');
+    useRunStore.getState().pause();
+    expect(useRunStore.getState().status).toBe('running');
+    for (const ch of 'hello wo') useRunStore.getState().key(ch);
+    useRunStore.getState().backspaceWord();
+    expect(useRunStore.getState().typing?.cursor).toBe(6);
   });
 
   it('ignore les frappes quand la run est en pause ou invalidée', () => {

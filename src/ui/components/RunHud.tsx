@@ -17,22 +17,32 @@ function Cell({ label, value }: { label: string; value: string }) {
 export function RunHud({ typing, live = true }: { typing: TypingState; live?: boolean }) {
   const t = useT();
   const [, setTick] = useState(0);
+  const runningClock = live && typing.startedAt !== null && typing.finishedAt === null;
   useEffect(() => {
-    if (!live) return undefined; // paused: values are frozen, no ticker needed
-    const id = setInterval(() => setTick((t) => t + 1), 500);
+    if (!runningClock) return undefined;
+    const id = setInterval(() => setTick((n) => n + 1), 100);
     return () => clearInterval(id);
-  }, [live]);
+  }, [runningClock]);
   const now = nowMs();
   const wpm = liveWpm(typing, now);
   const accuracy = computeAccuracy(typing.keystrokes, typing.errors);
   const seconds = elapsedMs(typing, now) / 1000;
-  const progress = Math.round((typing.cursor / typing.text.length) * 100);
+  const rawProgress = (typing.cursor / typing.text.length) * 100;
+  const progress = typing.finishedAt !== null ? 100 : Math.min(99, Math.floor(rawProgress));
   return (
-    <div className="grid grid-cols-4 gap-3">
-      <Cell label="WPM" value={wpm.toFixed(0)} />
-      <Cell label={t('run.hud.accuracy')} value={`${Math.round(accuracy * 100)}${t('unit.percent')}`} />
-      <Cell label={t('run.hud.time')} value={`${seconds.toFixed(1)} s`} />
-      <Cell label={t('run.hud.progress')} value={`${progress}${t('unit.percent')}`} />
+    <div className="flex flex-col gap-2">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Cell label="WPM" value={wpm.toFixed(0)} />
+        <Cell label={t('run.hud.accuracy')} value={`${Math.round(accuracy * 100)}${t('unit.percent')}`} />
+        <Cell label={t('run.hud.time')} value={`${seconds.toFixed(1)} s`} />
+        <Cell label={t('run.hud.progress')} value={`${progress}${t('unit.percent')}`} />
+      </div>
+      <div className="h-1 overflow-hidden rounded-full bg-line">
+        <div
+          className="h-full rounded-full bg-accent transition-all duration-150"
+          style={{ width: `${progress}%` }}
+        />
+      </div>
     </div>
   );
 }

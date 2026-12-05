@@ -61,6 +61,10 @@ for (const kind of KINDS) {
       if (t.text !== t.text.normalize('NFC')) errors.push(`${t.id}: texte non normalisé NFC`);
       // the engine indexes by UTF-16 code unit: no emoji or astral characters
       if (/[\u{10000}-\u{10FFFF}]/u.test(t.text)) errors.push(`${t.id}: caractère hors BMP interdit`);
+      // avoid typographic characters that cannot be typed directly on standard AZERTY/QWERTY layouts
+      if (/[œŒæÆ«»‹›—–…’‘ʼ]/.test(t.text)) {
+        errors.push(`${t.id}: caractère typographique difficile à saisir interdit`);
+      }
       if (seenTexts.has(t.text)) errors.push(`${t.id}: texte dupliqué`);
       seenTexts.add(t.text);
 

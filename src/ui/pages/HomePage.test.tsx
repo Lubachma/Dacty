@@ -13,11 +13,13 @@ beforeEach(async () => {
 });
 
 describe('HomePage', () => {
-  it('affiche le hero et les deux accès aux modes', () => {
+  it('affiche le hero et les accès aux modes', () => {
     render(<MemoryRouter><HomePage /></MemoryRouter>);
     expect(screen.getByRole('heading', { name: 'Dacty' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Entraînement libre' })).toHaveAttribute('href', '/play');
+    expect(screen.getByRole('link', { name: 'Mode Dev' })).toHaveAttribute('href', '/dev');
     expect(screen.getByRole('link', { name: 'Mode Challenger' })).toHaveAttribute('href', '/challenger');
+    expect(screen.getByRole('link', { name: /Ligue Python/ })).toHaveAttribute('href', '/challenger?lang=python');
   });
 
   it('affiche les dernières runs', async () => {

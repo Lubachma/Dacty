@@ -51,7 +51,7 @@ export async function rankFor(
   const better = await db.runs
     .where('[mode+language+textId]')
     .equals([filter.mode, filter.language, filter.textId])
-    .filter((r) => keyOf(filter.mode, r) > key)
+    .filter((r) => isValidRun(r) && keyOf(filter.mode, r) > key)
     .count();
   return better + 1;
 }
@@ -61,7 +61,7 @@ export async function allRuns(): Promise<RunRecord[]> {
 }
 
 export async function recentRuns(limit = 5): Promise<RunRecord[]> {
-  return parseRuns(await db.runs.orderBy('date').reverse().limit(limit).toArray());
+  return db.runs.orderBy('date').reverse().filter(isValidRun).limit(limit).toArray();
 }
 
 export function runCount(): Promise<number> {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createRun, typeChar, pressBackspace, pauseRun, resumeRun, isFinished, elapsedMs,
+  createRun, typeChar, pressBackspace, pressBackspaceWord, pauseRun, resumeRun, isFinished, elapsedMs,
 } from './typingEngine';
 
 describe('typingEngine', () => {
@@ -92,7 +92,25 @@ describe('typingEngine', () => {
     s = typeChar(s, ' ', 1100, true);
     expect(s.cursor).toBe(2);
     expect(s.statuses[1]).toBe('correct');
+    expect(s.synthetic[1]).toBe(true);
     expect(s.keystrokes).toBe(1);
     expect(s.events).toHaveLength(1);
+  });
+
+  it('pressBackspaceWord efface le mot précédent et enregistre un backspace', () => {
+    let s = createRun('foo bar');
+    for (const ch of 'foo ba') s = typeChar(s, ch, 1000);
+    s = pressBackspaceWord(s, 1200);
+    expect(s.cursor).toBe(4);
+    expect(s.statuses.slice(4)).toEqual(['pending', 'pending', 'pending']);
+    expect(s.backspaces).toBe(1);
+  });
+
+  it('enregistre les intervalles de pause lors du resumeRun', () => {
+    let s = createRun('ab');
+    s = typeChar(s, 'a', 1000);
+    s = pauseRun(s, 1500);
+    s = resumeRun(s, 4500);
+    expect(s.pauses).toEqual([{ start: 1500, end: 4500 }]);
   });
 });

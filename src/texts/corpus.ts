@@ -40,10 +40,11 @@ export function getTextById(id: string): TextEntry {
   return entry;
 }
 
-export function pickText(language: Language, choice: TextLength | 'quote'): TextEntry {
+export function pickText(language: Language, choice: TextLength | 'quote', excludeId?: string): TextEntry {
   const pool = getTexts(language).filter((t) =>
     choice === 'quote' ? t.quote === true : t.length === choice,
   );
   if (pool.length === 0) throw new Error(`Aucun texte ${language}/${choice}`);
-  return pool[Math.floor(Math.random() * pool.length)];
+  const candidates = excludeId && pool.length > 1 ? pool.filter((t) => t.id !== excludeId) : pool;
+  return candidates[Math.floor(Math.random() * candidates.length)];
 }

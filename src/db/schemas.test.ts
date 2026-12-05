@@ -30,9 +30,15 @@ describe('runRecordSchema', () => {
     expect(runRecordSchema.safeParse(sansId).success).toBe(true);
   });
 
+  it("accepte une durée flottante (compatibilité runs déjà stockées via performance.now)", () => {
+    expect(runRecordSchema.safeParse({ ...valid, durationMs: 14523.4 }).success).toBe(true);
+  });
+
   it.each([
     ['wpm non numérique', { wpm: 'rapide' }],
     ['wpm Infinity', { wpm: Infinity }],
+    ['durationMs NaN', { durationMs: NaN }],
+    ['durationMs négatif', { durationMs: -1 }],
     ['accuracy > 1', { accuracy: 1.5 }],
     ['accuracy NaN', { accuracy: NaN }],
     ['errors négatif', { errors: -1 }],

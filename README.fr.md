@@ -81,6 +81,7 @@ src/
 ├── db/            # Dexie : runs, profil, succès, progression Challenger
 ├── achievements/  # 28 succès déclaratifs + moteur de déblocage
 ├── game/          # orchestration de fin de run
+├── i18n/          # dictionnaires bilingues fr/en et hooks de traduction
 ├── state/         # stores Zustand (run, settings, toasts)
 └── ui/            # composants et pages
 ```

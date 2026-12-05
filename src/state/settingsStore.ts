@@ -5,10 +5,20 @@ import { setSoundsEnabled } from '@/ui/sounds';
 
 export function applyTheme(theme: 'dark' | 'light'): void {
   document.documentElement.dataset.theme = theme;
+  try {
+    localStorage.setItem('dacty:theme', theme);
+  } catch {
+    // storage unavailable
+  }
 }
 
 export function applyUiLanguage(lang: 'fr' | 'en'): void {
   document.documentElement.lang = lang;
+  try {
+    localStorage.setItem('dacty:lang', lang);
+  } catch {
+    // storage unavailable
+  }
 }
 
 interface SettingsStore {

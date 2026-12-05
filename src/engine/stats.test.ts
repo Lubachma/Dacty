@@ -43,4 +43,22 @@ describe('stats', () => {
     const events = [{ at: 2500, kind: 'char' as const, correct: true }];
     expect(wpmTimeline(events, 0, 2600)).toEqual([0, 0, 12]);
   });
+
+  it('correctCharCount exclut les caractères synthétiques (auto-indentation)', () => {
+    let s = createRun('a\n  b');
+    s = typeChar(s, 'a', 1000);
+    s = typeChar(s, '\n', 1200);
+    s = typeChar(s, ' ', 1200, true);
+    s = typeChar(s, ' ', 1200, true);
+    expect(correctCharCount(s)).toBe(2);
+  });
+
+  it('wpmTimeline exclut les intervalles de pause', () => {
+    const events = [
+      { at: 500, kind: 'char' as const, correct: true },
+      // paused from 1000 to 11000 (10s)
+      { at: 11_500, kind: 'char' as const, correct: true },
+    ];
+    expect(wpmTimeline(events, 0, 12_000, 1000, [{ start: 1000, end: 11_000 }])).toEqual([12, 12]);
+  });
 });

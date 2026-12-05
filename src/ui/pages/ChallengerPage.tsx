@@ -1,15 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useRunStore } from '@/state/runStore';
-import { useToasts } from '@/state/toastStore';
 import { useSettings } from '@/state/settingsStore';
-import { useFocusGuard } from '@/ui/hooks/useFocusGuard';
-import { usePauseRunOnUnmount } from '@/ui/hooks/usePauseRunOnUnmount';
-import { TypingArea } from '@/ui/components/TypingArea';
-import { RunHud } from '@/ui/components/RunHud';
-import { ResultsScreen } from '@/ui/components/ResultsScreen';
+import { RunSession } from '@/ui/components/RunSession';
 import { TierBadge } from '@/ui/components/TierBadge';
-import { playError, playKey, playSuccess } from '@/ui/sounds';
-import { pick, tierLabel, useDateFormatter, useT, useUiLanguage } from '@/i18n';
+import { tierLabel, useDateFormatter, useT, useUiLanguage } from '@/i18n';
 import type { UiLanguage } from '@/i18n/types';
 import { getOfficialTexts } from '@/texts/corpus';
 import { ALL_OPTIONS_ON, applyOptions } from '@/texts/normalize';
@@ -17,6 +12,16 @@ import { getProgress } from '@/db/challengerRepo';
 import type { ChallengerProgress } from '@/db/types';
 import { nextTier, TIER_THRESHOLDS } from '@/scoring/league';
 import { isCodeLanguage, LANGUAGE_LABELS, type Language } from '@/texts/types';
+import type { RunConfig } from '@/game/runFlow';
+
+const VALID_LANGS: readonly Language[] = ['fr', 'en', 'c', 'python'];
+
+const matchesChallenger = (config: RunConfig): boolean => config.mode === 'challenger';
+
+function previewText(raw: string, maxLen = 80): string {
+  const flat = raw.replace(/\s+/g, ' ').trim();
+  return flat.length > maxLen ? `${flat.slice(0, maxLen)}…` : flat;
+}
 
 function LeagueCard({ progress, lang }: { progress: ChallengerProgress; lang: UiLanguage }) {
   const t = useT();
@@ -47,7 +52,7 @@ function LeagueCard({ progress, lang }: { progress: ChallengerProgress; lang: Ui
       {progress.tierHistory.length > 0 && (
         <ul className="flex flex-col gap-1 border-t border-line pt-2 text-xs text-muted">
           {progress.tierHistory.map((h) => (
-            <li key={h.at}>
+            <li key={h.tier}>
               {t('challenger.tierAt', { tier: tierLabel(h.tier, lang), date: dateFmt.format(h.at) })}
             </li>
           ))}
@@ -58,19 +63,31 @@ function LeagueCard({ progress, lang }: { progress: ChallengerProgress; lang: Ui
 }
 
 export function ChallengerPage() {
-  const { status, typing, result, start, key, backspace, reset } = useRunStore();
+  const start = useRunStore((s) => s.start);
   const profile = useSettings((s) => s.profile);
-  const push = useToasts((s) => s.push);
   const t = useT();
   const lang = useUiLanguage();
-  const [language, setLanguage] = useState<Language>(profile.defaultLanguage);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const paramLang = searchParams.get('lang') as Language | null;
+  const initialLang: Language =
+    paramLang && VALID_LANGS.includes(paramLang) ? paramLang : profile.defaultLanguage;
+  const [language, setLanguage] = useState<Language>(initialLang);
   const [progress, setProgress] = useState<ChallengerProgress | null>(null);
-  useFocusGuard();
-  usePauseRunOnUnmount();
 
   useEffect(() => {
-    setLanguage(profile.defaultLanguage);
-  }, [profile.defaultLanguage]);
+    if (!paramLang || !VALID_LANGS.includes(paramLang)) {
+      setLanguage(profile.defaultLanguage);
+    }
+  }, [profile.defaultLanguage, paramLang]);
+
+  const selectLanguage = (l: Language) => {
+    setLanguage(l);
+    if (searchParams.has('lang')) {
+      const next = new URLSearchParams(searchParams);
+      next.set('lang', l);
+      setSearchParams(next, { replace: true });
+    }
+  };
 
   const refresh = useCallback(() => {
     let active = true;
@@ -83,121 +100,74 @@ export function ChallengerPage() {
       active = false;
     };
   }, [language]);
+
   useEffect(() => {
     const cancel = refresh();
     return cancel;
   }, [refresh]);
 
-  useEffect(() => {
-    if (!result) return;
-    refresh();
-    result.newAchievements.forEach((a) =>
-      push({
-        title: pick(a.title, profile.uiLanguage),
-        description: pick(a.description, profile.uiLanguage),
-        kind: 'achievement',
-      }),
-    );
-    if (result.tierUp) {
-      push({ title: t('challenger.tierUpToast', { tier: tierLabel(result.tierUp, profile.uiLanguage) }), kind: 'info' });
-      playSuccess();
-    }
-  }, [result, refresh, push, profile.uiLanguage, t]);
-
-  const play = (textId: string) => {
-    const entry = getOfficialTexts(language).find((t) => t.id === textId);
+  const play = (textId: string, targetLang: Language = language) => {
+    const entry = getOfficialTexts(targetLang).find((item) => item.id === textId);
     if (!entry) return;
     // code is always raw (applyOptions would destroy line breaks)
-    const text = isCodeLanguage(language) ? entry.text : applyOptions(entry.text, ALL_OPTIONS_ON);
-    start({ mode: 'challenger', language, textId, options: ALL_OPTIONS_ON }, text);
+    const text = isCodeLanguage(targetLang) ? entry.text : applyOptions(entry.text, ALL_OPTIONS_ON);
+    start({ mode: 'challenger', language: targetLang, textId, options: ALL_OPTIONS_ON, source: entry.source }, text);
   };
-
-  const handleChar = (c: string) => {
-    const t = useRunStore.getState().typing;
-    if (t && profile.sounds) {
-      if (t.text[t.cursor] === c) playKey();
-      else playError();
-    }
-    key(c);
-  };
-
-  if (status === 'finished' && result) {
-    return <ResultsScreen result={result} onReplay={() => result.run && play(result.run.textId)} onExit={reset} />;
-  }
-
-  if (status === 'finished') {
-    return null; // result still being computed
-  }
-
-  if (status === 'running' || status === 'paused' || status === 'invalidated') {
-    return (
-      <div className="flex flex-col gap-6">
-        {typing && <RunHud typing={typing} />}
-        {status === 'invalidated' ? (
-          <div role="alert" className="rounded-xl border border-err/40 bg-err/10 p-6 text-center">
-            <p className="mb-4 font-bold text-err">{t('run.invalidatedRanked')}</p>
-            <button type="button" onClick={reset} className="rounded-xl bg-accent-strong px-6 py-2 font-bold text-white">
-              {t('run.backToLeague')}
-            </button>
-          </div>
-        ) : (
-          typing && (
-            <>
-              {status === 'paused' && (
-                <p className="text-center text-sm text-muted">{t('run.paused')}</p>
-              )}
-              <TypingArea state={typing} disabled={status !== 'running'} onChar={handleChar} onBackspace={backspace} />
-            </>
-          )
-        )}
-      </div>
-    );
-  }
 
   const texts = getOfficialTexts(language);
+
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">{t('challenger.title')}</h1>
-        <div className="flex gap-2">
-          {(['fr', 'en', 'c', 'python'] as const).map((l) => (
-            <button
-              key={l}
-              type="button"
-              onClick={() => setLanguage(l)}
-              className={`rounded-xl border px-4 py-1.5 font-bold transition-colors ${
-                language === l ? 'border-accent bg-accent/15 text-text' : 'border-line text-muted'
-              }`}
-            >
-              {LANGUAGE_LABELS[l]}
-            </button>
-          ))}
+    <RunSession
+      matchesRun={matchesChallenger}
+      allowRestart={false}
+      ranked
+      onReplay={(res) => play(res.run.textId, res.run.language)}
+      onComplete={() => { refresh(); }}
+    >
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold">{t('challenger.title')}</h1>
+          <div className="flex flex-wrap gap-2">
+            {VALID_LANGS.map((l) => (
+              <button
+                key={l}
+                type="button"
+                aria-pressed={language === l}
+                onClick={() => selectLanguage(l)}
+                className={`rounded-xl border px-4 py-1.5 font-bold transition-colors ${
+                  language === l ? 'border-accent bg-accent/15 text-text' : 'border-line text-muted hover:text-text'
+                }`}
+              >
+                {LANGUAGE_LABELS[l]}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
 
-      {progress && <LeagueCard progress={progress} lang={lang} />}
+        {progress && <LeagueCard progress={progress} lang={lang} />}
 
-      <ul className="flex flex-col gap-2">
-        {texts.map((entry, i) => (
-          <li
-            key={entry.id}
-            className="flex items-center gap-4 rounded-xl border border-line bg-surface px-4 py-3 backdrop-blur"
-          >
-            <span className="w-6 text-center font-type font-bold text-muted">{i + 1}</span>
-            <p className="flex-1 truncate text-sm text-muted">{entry.text.slice(0, 80)}…</p>
-            <span className="w-20 text-right font-type font-bold">
-              {progress?.bestByText[entry.id] ?? 0} <span className="text-xs text-muted">pts</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => play(entry.id)}
-              className="rounded-lg bg-accent-strong px-4 py-1.5 text-sm font-bold text-white transition-opacity hover:opacity-90"
+        <ul className="flex flex-col gap-2">
+          {texts.map((entry, i) => (
+            <li
+              key={entry.id}
+              className="flex items-center gap-4 rounded-xl border border-line bg-surface px-4 py-3 backdrop-blur"
             >
-              {t('challenger.play')}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
+              <span className="w-6 text-center font-type font-bold text-muted">{i + 1}</span>
+              <p className="flex-1 truncate text-sm text-muted">{previewText(entry.text, 80)}</p>
+              <span className="w-20 text-right font-type font-bold">
+                {progress?.bestByText[entry.id] ?? 0} <span className="text-xs text-muted">pts</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => play(entry.id)}
+                className="rounded-lg bg-accent-strong px-4 py-1.5 text-sm font-bold text-white transition-opacity hover:opacity-90"
+              >
+                {t('challenger.play')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </RunSession>
   );
 }

@@ -56,4 +56,14 @@ describe('ChallengerPage', () => {
     expect(config?.mode).toBe('challenger');
     expect(useRunStore.getState().typing?.text).toContain('\n');
   });
+
+  it('permet de pré-sélectionner une ligue via ?lang= et d’abandonner une run', async () => {
+    render(<MemoryRouter initialEntries={['/challenger?lang=python']}><ChallengerPage /></MemoryRouter>);
+    const buttons = await screen.findAllByRole('button', { name: 'Jouer' });
+    await userEvent.click(buttons[0]);
+    expect(useRunStore.getState().config?.language).toBe('python');
+    expect(screen.queryByRole('button', { name: 'Recommencer' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retour à la ligue' }));
+    expect(useRunStore.getState().status).toBe('idle');
+  });
 });

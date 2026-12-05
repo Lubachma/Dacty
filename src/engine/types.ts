@@ -7,9 +7,16 @@ export interface KeystrokeEvent {
   correct: boolean;
 }
 
+export interface PauseInterval {
+  start: number;
+  end: number;
+}
+
 export interface TypingState {
   text: string;
   statuses: CharStatus[];
+  /** true for auto-indented characters not manually typed by the user */
+  synthetic: boolean[];
   cursor: number;
   /** errors made, including ones later corrected */
   errors: number;
@@ -21,4 +28,5 @@ export interface TypingState {
   finishedAt: number | null;
   pausedMs: number;
   pauseStartedAt: number | null;
+  pauses: PauseInterval[];
 }

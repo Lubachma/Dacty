@@ -41,7 +41,7 @@ export const runRecordSchema = z.object({
   language: languageSchema,
   textId: z.string().min(1),
   options: textOptionsSchema,
-  durationMs: z.number().int().min(0),
+  durationMs: z.number().finite().min(0),
   wpm: z.number().finite().min(0),
   accuracy: z.number().finite().min(0).max(1), // fraction, not a percentage
   points: z.number().finite().min(0),

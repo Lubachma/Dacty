@@ -64,4 +64,14 @@ describe('useFocusGuard', () => {
     expect(useRunStore.getState().status).toBe('paused');
     if (original) Object.defineProperty(document, 'visibilityState', original);
   });
+
+  it("n'invalide pas une run qui n'a pas encore reçu de première frappe", () => {
+    vi.useFakeTimers();
+    useRunStore.getState().start(config, 'ab');
+    renderHook(() => useFocusGuard());
+    act(() => { window.dispatchEvent(new Event('blur')); });
+    act(() => { vi.advanceTimersByTime(10_000); });
+    expect(useRunStore.getState().status).toBe('running');
+    vi.useRealTimers();
+  });
 });

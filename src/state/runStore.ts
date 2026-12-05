@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import {
-  createRun, isFinished, pauseRun, pressBackspace, resumeRun, typeChar,
+  createRun, isFinished, pauseRun, pressBackspace, pressBackspaceWord, resumeRun, typeChar,
 } from '@/engine/typingEngine';
 import { nowMs } from '@/engine/clock';
 import { wpmTimeline } from '@/engine/stats';
@@ -10,12 +10,13 @@ import { translate } from '@/i18n/translate';
 import { useSettings } from './settingsStore';
 import { useToasts } from './toastStore';
 
-// incremented on every start/reset: invalidates any completeRun still in flight
+// incremented on every start/reset/invalidate: invalidates any completeRun still in flight
 let runGeneration = 0;
 
 export type RunStatus = 'idle' | 'running' | 'paused' | 'finished' | 'invalidated';
 
 interface RunStore {
+  runId: number;
   status: RunStatus;
   config: RunConfig | null;
   typing: TypingState | null;
@@ -23,6 +24,7 @@ interface RunStore {
   start(config: RunConfig, text: string): void;
   key(char: string): void;
   backspace(): void;
+  backspaceWord(): void;
   pause(): void;
   resume(): void;
   invalidate(): void;
@@ -30,6 +32,7 @@ interface RunStore {
 }
 
 export const useRunStore = create<RunStore>((set, get) => ({
+  runId: 0,
   status: 'idle',
   config: null,
   typing: null,
@@ -37,7 +40,7 @@ export const useRunStore = create<RunStore>((set, get) => ({
 
   start(config, text) {
     runGeneration += 1;
-    set({ config, typing: createRun(text), result: null, status: 'running' });
+    set({ runId: runGeneration, config, typing: createRun(text), result: null, status: 'running' });
   },
 
   key(char) {
@@ -46,7 +49,7 @@ export const useRunStore = create<RunStore>((set, get) => ({
     let next = typeChar(typing, char, nowMs());
     if (next === typing) return;
     // auto-indentation: after a correct newline, types the expected spaces
-    // (synthetic keystrokes: count toward neither keystrokes nor the timeline)
+    // (synthetic keystrokes: count toward neither keystrokes, WPM, nor the timeline)
     if (char === '\n' && next.statuses[next.cursor - 1] === 'correct') {
       while (next.text[next.cursor] === ' ' && !isFinished(next)) {
         next = typeChar(next, ' ', nowMs(), true);
@@ -68,7 +71,13 @@ export const useRunStore = create<RunStore>((set, get) => ({
           set({
             result: {
               run: buildRunRecord(next, config, now),
-              timeline: wpmTimeline(next.events, next.startedAt ?? now, next.finishedAt ?? now),
+              timeline: wpmTimeline(
+                next.events,
+                next.startedAt ?? now,
+                next.finishedAt ?? now,
+                1000,
+                next.pauses,
+              ),
               newAchievements: [],
               tierUp: null,
               progress: null,
@@ -94,9 +103,17 @@ export const useRunStore = create<RunStore>((set, get) => ({
     if (next !== typing) set({ typing: next });
   },
 
-  pause() {
+  backspaceWord() {
     const { typing, status } = get();
     if (!typing || status !== 'running') return;
+    const next = pressBackspaceWord(typing, nowMs());
+    if (next !== typing) set({ typing: next });
+  },
+
+  pause() {
+    const { typing, status } = get();
+    // don't pause a run whose clock hasn't started yet
+    if (!typing || status !== 'running' || typing.startedAt === null) return;
     set({ typing: pauseRun(typing, nowMs()), status: 'paused' });
   },
 
@@ -107,6 +124,7 @@ export const useRunStore = create<RunStore>((set, get) => ({
   },
 
   invalidate() {
+    runGeneration += 1;
     set({ status: 'invalidated', typing: null, result: null });
   },
 

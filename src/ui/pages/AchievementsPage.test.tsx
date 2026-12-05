@@ -40,4 +40,16 @@ describe('AchievementsPage', () => {
     // sharpshooter-10 (1 run ≥ 98%) and runs-10 (1 run) both show "1 / 10"
     expect((await screen.findAllByText('1 / 10')).length).toBeGreaterThan(0);
   });
+
+  it('n’affiche pas 100 / 100 sur un succès verrouillé à 99,6 % de précision', async () => {
+    await db.runs.add({
+      date: Date.now(), mode: 'free', language: 'fr', textId: 'fr-001',
+      options: { punctuation: true, specialChars: true, digits: true, accents: true },
+      durationMs: 20_000, wpm: 79.6, accuracy: 0.996, points: 110, errors: 1,
+      backspaces: 1, chars: 250, noBackspace: false,
+    });
+    render(<MemoryRouter><AchievementsPage /></MemoryRouter>);
+    expect(await screen.findByText('99 / 100')).toBeInTheDocument();
+    expect(screen.getByText('79 / 80')).toBeInTheDocument();
+  });
 });

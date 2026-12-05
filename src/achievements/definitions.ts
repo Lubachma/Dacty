@@ -24,10 +24,16 @@ export interface AchievementDef {
   progress?(ctx: AchievementContext): number;
 }
 
-const bestWpm = (ctx: AchievementContext): number =>
-  Math.round(Math.max(0, ...ctx.runs.map((r) => r.wpm)));
-const bestAccuracyPct = (ctx: AchievementContext): number =>
-  Math.round(100 * Math.max(0, ...ctx.runs.map((r) => r.accuracy)));
+const bestWpm = (ctx: AchievementContext): number => {
+  let max = 0;
+  for (const r of ctx.runs) if (r.wpm > max) max = r.wpm;
+  return Math.floor(max);
+};
+const bestAccuracyPct = (ctx: AchievementContext): number => {
+  let max = 0;
+  for (const r of ctx.runs) if (r.accuracy > max) max = r.accuracy;
+  return Math.floor(100 * max);
+};
 const tierAtLeast = (p: ChallengerProgress, tier: Tier): boolean =>
   p.tier !== null && tierRank(p.tier) >= tierRank(tier);
 

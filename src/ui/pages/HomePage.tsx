@@ -9,16 +9,19 @@ import { useSettings } from '@/state/settingsStore';
 import { useDateFormatter, useT } from '@/i18n';
 import type { Language } from '@/texts/types';
 
-function LeagueMini({ label, progress }: { label: string; progress: ChallengerProgress | null }) {
+function LeagueMini({ lang, label, progress }: { lang: Language; label: string; progress: ChallengerProgress | null }) {
   const t = useT();
   return (
-    <div className="flex items-center justify-between rounded-xl border border-line bg-surface px-4 py-3 backdrop-blur">
+    <Link
+      to={`/challenger?lang=${lang}`}
+      className="grid grid-cols-[1fr_auto_auto] items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 backdrop-blur transition-colors hover:border-accent"
+    >
       <span className="font-semibold">{label}</span>
       {progress?.tier ? <TierBadge tier={progress.tier} /> : (
         <span className="text-sm text-muted">{t('common.unranked')}</span>
       )}
-      <span className="font-type font-bold">{progress?.total ?? 0} pts</span>
-    </div>
+      <span className="min-w-16 text-right font-type font-bold">{progress?.total ?? 0} pts</span>
+    </Link>
   );
 }
 
@@ -32,14 +35,22 @@ export function HomePage() {
   const [recent, setRecent] = useState<RunRecord[]>([]);
 
   useEffect(() => {
+    let active = true;
     for (const lang of ['fr', 'en', 'c', 'python'] as const) {
       void getProgress(lang)
-        .then((p) => setProgress((s) => ({ ...s, [lang]: p })))
+        .then((p) => {
+          if (active) setProgress((s) => ({ ...s, [lang]: p }));
+        })
         .catch(() => { /* IndexedDB unavailable: progress hidden */ });
     }
     void recentRuns(5)
-      .then(setRecent)
+      .then((list) => {
+        if (active) setRecent(list);
+      })
       .catch(() => { /* IndexedDB unavailable: empty list already handled */ });
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (
@@ -55,7 +66,7 @@ export function HomePage() {
         <p className="max-w-md text-lg text-muted">
           {t('home.tagline')}
         </p>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap justify-center gap-3">
           <Link
             to="/play"
             className="rounded-xl bg-accent-strong px-6 py-3 font-bold text-white transition-opacity hover:opacity-90"
@@ -63,8 +74,14 @@ export function HomePage() {
             {t('home.freePractice')}
           </Link>
           <Link
+            to="/dev"
+            className="rounded-xl border border-line px-6 py-3 font-bold transition-colors hover:border-accent hover:bg-surface"
+          >
+            {t('home.devMode')}
+          </Link>
+          <Link
             to="/challenger"
-            className="rounded-xl border border-line px-6 py-3 font-bold transition-colors hover:bg-surface"
+            className="rounded-xl border border-line px-6 py-3 font-bold transition-colors hover:border-accent hover:bg-surface"
           >
             {t('home.challengerMode')}
           </Link>
@@ -73,10 +90,10 @@ export function HomePage() {
       </motion.section>
 
       <section className="grid gap-3 sm:grid-cols-2">
-        <LeagueMini label={t('home.league.fr')} progress={progress.fr} />
-        <LeagueMini label={t('home.league.en')} progress={progress.en} />
-        <LeagueMini label={t('home.league.c')} progress={progress.c} />
-        <LeagueMini label={t('home.league.python')} progress={progress.python} />
+        <LeagueMini lang="fr" label={t('home.league.fr')} progress={progress.fr} />
+        <LeagueMini lang="en" label={t('home.league.en')} progress={progress.en} />
+        <LeagueMini lang="c" label={t('home.league.c')} progress={progress.c} />
+        <LeagueMini lang="python" label={t('home.league.python')} progress={progress.python} />
       </section>
 
       {recent.length > 0 && (
@@ -86,7 +103,7 @@ export function HomePage() {
             {recent.map((r) => (
               <li
                 key={r.id}
-                className="flex items-center gap-4 rounded-xl border border-line bg-surface px-4 py-2 text-sm backdrop-blur"
+                className="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-surface px-4 py-2 text-sm backdrop-blur"
               >
                 <span className="font-type font-bold">{r.wpm.toFixed(1)} WPM</span>
                 <span className="text-muted">{Math.round(r.accuracy * 100)}{t('unit.percent')}</span>
