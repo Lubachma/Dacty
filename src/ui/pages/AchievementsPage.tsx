@@ -10,7 +10,7 @@ import { localeFor, pick, useDateFormatter, useT, useUiLanguage } from '@/i18n';
 import type { TranslationKey } from '@/i18n/fr';
 import type { UiLanguage } from '@/i18n/types';
 import type { ChallengerProgress, RunRecord } from '@/db/types';
-import type { Language } from '@/texts/types';
+import { ALL_LANGUAGES, type Language } from '@/texts/types';
 
 const CATEGORIES: { id: AchievementCategory; key: TranslationKey }[] = [
   { id: 'vitesse', key: 'achievements.category.vitesse' },
@@ -31,17 +31,16 @@ const emptyProgress = (language: Language): ChallengerProgress => ({
   language, bestByText: {}, total: 0, tier: null, tierHistory: [],
 });
 
+const EMPTY_PROGRESS = Object.fromEntries(
+  ALL_LANGUAGES.map((l) => [l, emptyProgress(l)]),
+) as Record<Language, ChallengerProgress>;
+
 const EMPTY_CTX: AchievementContext = {
   newRun: SYNTHETIC_RUN,
   runs: [],
   totalChars: 0,
   streakDays: 0,
-  progress: {
-    fr: emptyProgress('fr'),
-    en: emptyProgress('en'),
-    c: emptyProgress('c'),
-    python: emptyProgress('python'),
-  },
+  progress: EMPTY_PROGRESS,
   now: 0,
 };
 
@@ -56,20 +55,30 @@ function AchievementCard({ def, unlockedAt, ctx, lang }: {
   const locale = localeFor(lang);
   const progress = !unlockedAt && def.target && def.progress ? def.progress(ctx) : null;
   const pct = progress !== null && def.target ? Math.min(100, Math.round((progress / def.target) * 100)) : null;
+  const title = pick(def.title, lang);
   return (
     <li
       className={`rounded-xl border p-4 backdrop-blur ${
-        unlockedAt ? 'border-accent/50 bg-accent/10' : 'border-line bg-surface opacity-80'
+        unlockedAt ? 'border-accent/50 bg-accent/10' : 'border-line bg-surface'
       }`}
     >
-      <p className="font-bold">{pick(def.title, lang)}</p>
+      <p className="font-bold">{title}</p>
       <p className="text-sm text-muted">{pick(def.description, lang)}</p>
       {unlockedAt ? (
-        <p className="mt-2 text-xs text-accent">{t('achievements.unlockedAt', { date: dateFmt.format(unlockedAt) })}</p>
+        <p className="mt-2 text-xs font-semibold text-text">
+          {t('achievements.unlockedAt', { date: dateFmt.format(unlockedAt) })}
+        </p>
       ) : (
-        progress !== null && def.target && (
+        progress !== null && def.target && pct !== null && (
           <div className="mt-2">
-            <div className="h-1.5 overflow-hidden rounded-full bg-line">
+            <div
+              role="progressbar"
+              aria-label={title}
+              aria-valuenow={pct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              className="h-1.5 overflow-hidden rounded-full bg-line"
+            >
               <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
             </div>
             <p className="mt-1 text-xs text-muted">
@@ -92,11 +101,15 @@ export function AchievementsPage() {
     let active = true;
     void (async () => {
       try {
-        const [runs, unlocks, fr, en, c, python] = await Promise.all([
-          allRuns(), db.achievements.toArray(),
-          getProgress('fr'), getProgress('en'), getProgress('c'), getProgress('python'),
+        const [runs, unlocks, ...progressList] = await Promise.all([
+          allRuns(),
+          db.achievements.toArray(),
+          ...ALL_LANGUAGES.map((l) => getProgress(l)),
         ]);
         if (!active) return;
+        const progress = Object.fromEntries(
+          ALL_LANGUAGES.map((l, i) => [l, progressList[i]]),
+        ) as Record<Language, ChallengerProgress>;
         setUnlocked(new Map(unlocks.map((u) => [u.id, u.unlockedAt])));
         const sorted = runs.slice().sort((a, b) => a.date - b.date);
         const now = Date.now();
@@ -105,7 +118,7 @@ export function AchievementsPage() {
           runs,
           totalChars: runs.reduce((s, r) => s + r.chars, 0),
           streakDays: computeStreak(runs.map((r) => r.date), now),
-          progress: { fr, en, c, python },
+          progress,
           now,
         });
       } catch {
@@ -118,6 +131,15 @@ export function AchievementsPage() {
     };
   }, []);
 
+  if (!ctx) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-2xl font-bold">{t('achievements.title')}</h1>
+        <p className="py-12 text-center text-muted">{t('common.loading')}</p>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-8">
       <div className="flex items-baseline gap-4">
@@ -129,15 +151,13 @@ export function AchievementsPage() {
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">{t(key)}</h2>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {ACHIEVEMENTS.filter((a) => a.category === id).map((a) => (
-              ctx && (
-                <AchievementCard
-                  key={a.id}
-                  def={a}
-                  unlockedAt={unlocked.get(a.id) ?? null}
-                  ctx={ctx}
-                  lang={lang}
-                />
-              )
+              <AchievementCard
+                key={a.id}
+                def={a}
+                unlockedAt={unlocked.get(a.id) ?? null}
+                ctx={ctx}
+                lang={lang}
+              />
             ))}
           </ul>
         </section>

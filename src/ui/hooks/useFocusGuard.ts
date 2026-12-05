@@ -7,9 +7,10 @@ import { nowMs } from '@/engine/clock';
 export function useFocusGuard(active = true): void {
   const status = useRunStore((s) => s.status);
   const timeoutSec = useSettings((s) => s.profile.focusTimeoutSec);
-  // The timer lives in a ref: the effect re-runs on every status change
-  // (running → paused on blur) and must not cancel the timer already in flight.
+  // The timer and blur start time live in refs: the effect re-runs on status changes
+  // (running → paused on blur) and must distinguish real window blur from in-app route pauses.
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const blurStartedAtRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!active || status !== 'paused') {
@@ -17,12 +18,16 @@ export function useFocusGuard(active = true): void {
         clearTimeout(timerRef.current);
         timerRef.current = null;
       }
+      if (status !== 'paused') {
+        blurStartedAtRef.current = null;
+      }
     }
     if (!active || (status !== 'running' && status !== 'paused')) return;
     const { pause, resume, invalidate } = useRunStore.getState();
     const onBlur = () => {
       const current = useRunStore.getState();
       if (current.status !== 'running' || current.typing?.startedAt === null) return;
+      blurStartedAtRef.current = nowMs();
       pause();
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(invalidate, timeoutSec * 1000);
@@ -30,11 +35,12 @@ export function useFocusGuard(active = true): void {
     const onFocus = () => {
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = null;
-      // timers are throttled when the tab is hidden: the invalidation
-      // setTimeout may not have fired. We decide based on the monotonic
-      // clock from the start of the pause (same origin as pauseStartedAt).
-      const pausedAt = useRunStore.getState().typing?.pauseStartedAt;
-      if (pausedAt != null && nowMs() - pausedAt > timeoutSec * 1000) invalidate();
+      const blurredAt = blurStartedAtRef.current;
+      blurStartedAtRef.current = null;
+      // Only window-blur pauses count toward focus-loss invalidation (never in-app route pauses).
+      if (blurredAt === null) return;
+      // timers are throttled when the tab is hidden: decide via monotonic clock.
+      if (nowMs() - blurredAt > timeoutSec * 1000) invalidate();
       else resume();
     };
     // mobile: lock/app-switch emits visibilitychange without a reliable blur

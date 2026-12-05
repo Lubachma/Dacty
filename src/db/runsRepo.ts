@@ -80,7 +80,7 @@ export async function personalBests(): Promise<{
     (await db.runs
       .orderBy('accuracy')
       .reverse()
-      .filter((r) => r.durationMs >= 10_000 && isValidRun(r))
+      .filter((r) => r.durationMs >= 10_000 && r.chars >= 20 && isValidRun(r))
       .first()) ?? null;
   const longestRun = (await db.runs.orderBy('chars').reverse().filter(isValidRun).first()) ?? null;
   return { bestWpm, bestAccuracy, longestRun };

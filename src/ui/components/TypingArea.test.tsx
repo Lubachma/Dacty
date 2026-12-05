@@ -54,7 +54,7 @@ describe('TypingArea', () => {
     expect(notPrevented).toBe(false);
   });
 
-  it('capture les caractères composés via l\'événement input', () => {
+  it("capture les caractères composés via l'événement input", () => {
     const onChar = vi.fn();
     render(<TypingArea state={createRun('ê')} onChar={onChar} onBackspace={() => {}} />);
     const input = screen.getByLabelText('Zone de saisie') as HTMLInputElement;
@@ -93,7 +93,7 @@ describe('TypingArea', () => {
     expect(caret.className).toContain('top-0');
   });
 
-  it('recalcule la position du curseur lors d\'un redimensionnement', () => {
+  it("recalcule la position du curseur lors d'un redimensionnement", () => {
     let roCallback: ResizeObserverCallback | undefined;
     const observe = vi.fn();
     const disconnect = vi.fn();
@@ -129,12 +129,14 @@ describe('TypingArea', () => {
     expect(input).toHaveAttribute('spellcheck', 'false');
   });
 
-  it('conserve le focus sur Tab pendant la saisie', async () => {
+  it('conserve le focus sur Tab pendant la saisie mais laisse passer Shift+Tab', async () => {
     render(<TypingArea state={createRun('ab')} onChar={() => {}} onBackspace={() => {}} />);
     const input = screen.getByLabelText('Zone de saisie');
     input.focus();
     await userEvent.keyboard('{Tab}');
     expect(document.activeElement).toBe(input);
+    const shiftTabNotPrevented = fireEvent.keyDown(input, { key: 'Tab', shiftKey: true });
+    expect(shiftTabNotPrevented).toBe(true);
   });
 
   it('attend la fin de la composition IME (touches mortes) avant d’émettre', () => {
@@ -192,16 +194,33 @@ describe('TypingArea', () => {
   it('ne recrée pas ResizeObserver quand seul le curseur avance', () => {
     const observe = vi.fn();
     const disconnect = vi.fn();
-    vi.stubGlobal('ResizeObserver', class {
-      observe = observe;
-      disconnect = disconnect;
-    });
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = observe;
+        disconnect = disconnect;
+      },
+    );
     const s0 = createRun('ab');
     const s1 = typeChar(s0, 'a', 1000);
     const { rerender } = render(<TypingArea state={s0} onChar={() => {}} onBackspace={() => {}} />);
     rerender(<TypingArea state={s1} onChar={() => {}} onBackspace={() => {}} />);
     expect(observe).toHaveBeenCalledTimes(1);
     expect(disconnect).not.toHaveBeenCalled();
+  });
+
+  it("gère Backspace via beforeinput quand keyCode=229 (claviers Android)", () => {
+    const onBackspace = vi.fn();
+    render(<TypingArea state={createRun('ab')} onChar={() => {}} onBackspace={onBackspace} />);
+    const input = screen.getByLabelText('Zone de saisie');
+    fireEvent.keyDown(input, { key: 'Unidentified', keyCode: 229 });
+    const ev = new InputEvent('beforeinput', {
+      inputType: 'deleteContentBackward',
+      bubbles: true,
+      cancelable: true,
+    });
+    input.dispatchEvent(ev);
+    expect(onBackspace).toHaveBeenCalledOnce();
   });
 });
 
@@ -214,7 +233,7 @@ describe('computeCaret', () => {
     expect(computeCaret(container, chars, 0)).toEqual({ x: 24, y: 24, h: 32 });
   });
 
-  it('utilise le premier fragment d\'un caractère fragmenté (saut de ligne)', () => {
+  it("utilise le premier fragment d'un caractère fragmenté (saut de ligne)", () => {
     const container = fakeEl([{ left: 100, top: 50 }], 1, 1);
     // the "↵\n" span: a fragment for the ↵ followed by an empty fragment on the next line;
     // the bounding rect would otherwise be two lines tall

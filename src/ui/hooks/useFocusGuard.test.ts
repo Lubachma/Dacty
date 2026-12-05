@@ -74,4 +74,16 @@ describe('useFocusGuard', () => {
     expect(useRunStore.getState().status).toBe('running');
     vi.useRealTimers();
   });
+
+  it("n'invalide pas une run mise en pause par navigation interne même après le délai", () => {
+    useRunStore.getState().start(config, 'ab');
+    useRunStore.getState().key('a');
+    useRunStore.getState().pause(); // simulates route navigation pause (no window blur)
+    renderHook(() => useFocusGuard());
+    const shifted = performance.now() + 20_000;
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(shifted);
+    act(() => { window.dispatchEvent(new Event('focus')); });
+    expect(useRunStore.getState().status).toBe('paused');
+    clock.mockRestore();
+  });
 });

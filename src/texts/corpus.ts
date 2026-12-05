@@ -2,7 +2,11 @@ import frData from './fr.json';
 import enData from './en.json';
 import cData from './c.json';
 import pythonData from './python.json';
-import type { Language, TextEntry, TextLength } from './types';
+import tsData from './ts.json';
+import rustData from './rust.json';
+import bashData from './bash.json';
+import { applyOptions } from './normalize';
+import { isCodeLanguage, type Language, type TextEntry, type TextLength, type TextOptions } from './types';
 
 interface RawEntry {
   id: string;
@@ -23,6 +27,9 @@ export const CORPUS: TextEntry[] = [
   ...load('en', enData as unknown as { texts: RawEntry[] }),
   ...load('c', cData as unknown as { texts: RawEntry[] }),
   ...load('python', pythonData as unknown as { texts: RawEntry[] }),
+  ...load('ts', tsData as unknown as { texts: RawEntry[] }),
+  ...load('rust', rustData as unknown as { texts: RawEntry[] }),
+  ...load('bash', bashData as unknown as { texts: RawEntry[] }),
 ];
 
 export function getTexts(language: Language): TextEntry[] {
@@ -31,6 +38,11 @@ export function getTexts(language: Language): TextEntry[] {
 
 export function getOfficialTexts(language: Language): TextEntry[] {
   return CORPUS.filter((t) => t.language === language && t.official)
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
+export function getAllTexts(language: Language): TextEntry[] {
+  return CORPUS.filter((t) => t.language === language)
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
@@ -47,4 +59,113 @@ export function pickText(language: Language, choice: TextLength | 'quote', exclu
   if (pool.length === 0) throw new Error(`Aucun texte ${language}/${choice}`);
   const candidates = excludeId && pool.length > 1 ? pool.filter((t) => t.id !== excludeId) : pool;
   return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
+/** Builds a long shuffled prose stream for timed sprints (15s / 30s / 60s). */
+export function buildTimedStream(language: Language, options: TextOptions, minChars = 1800): string {
+  const pool = getTexts(language).slice();
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const parts: string[] = [];
+  let total = 0;
+  let idx = 0;
+  while (total < minChars && pool.length > 0) {
+    const chunk = applyOptions(pool[idx % pool.length].text, options);
+    if (chunk.length > 0) {
+      parts.push(chunk);
+      total += chunk.length + 1;
+    }
+    idx += 1;
+    if (idx > pool.length * 4) break;
+  }
+  return parts.join(' ');
+}
+
+/** Picks among the top free corpus texts richest in the user's weak characters. */
+export function pickWeakKeysText(
+  language: Language,
+  weakChars: string[],
+  options: TextOptions,
+  excludeId?: string,
+): { entry: TextEntry; text: string } {
+  const targets = new Set(weakChars.map((c) => c.toLowerCase()));
+  const pool = getTexts(language);
+  if (pool.length === 0) throw new Error(`Aucun texte pour ${language}`);
+  const candidates = excludeId && pool.length > 1 ? pool.filter((t) => t.id !== excludeId) : pool;
+  const code = isCodeLanguage(language);
+
+  const scored = candidates
+    .map((entry) => {
+      const text = code ? entry.text : applyOptions(entry.text, options);
+      if (text.length === 0) return null;
+      let hits = 0;
+      for (const ch of text.toLowerCase()) {
+        if (targets.has(ch)) hits += 1;
+      }
+      return { entry, text, density: hits / text.length };
+    })
+    .filter((item): item is { entry: TextEntry; text: string; density: number } => item !== null)
+    .sort((a, b) => b.density - a.density);
+
+  if (scored.length === 0) {
+    const fallback = candidates[0];
+    return { entry: fallback, text: code ? fallback.text : applyOptions(fallback.text, options) };
+  }
+
+  // Pick randomly among the top 4 highest-density texts so Replay doesn't ping-pong between 2 texts
+  const topPool = scored.slice(0, Math.min(4, scored.length));
+  const picked = topPool[Math.floor(Math.random() * topPool.length)];
+  return { entry: picked.entry, text: picked.text };
+}
+
+/**
+ * Sanitizes user-pasted custom text so every character is typeable on a standard
+ * keyboard and safe for the engine (preserves relative code indentation).
+ */
+export function sanitizeCustomText(raw: string, maxChars = 5000): string {
+  // Pre-slice bounded raw input so pasting multi-MB blobs never freezes the UI
+  const cleaned = raw
+    .slice(0, maxChars * 4)
+    .normalize('NFC')
+    .replace(/\r\n?|\u2028|\u2029/g, '\n')
+    .replace(/\t/g, '  ')
+    // Replace Unicode spaces (NBSP, narrow NBSP, thin space, etc.) with ASCII space
+    .replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, ' ')
+    // Replace typographic punctuation & ligatures with standard keyboard equivalents
+    .replace(/[«»‹›“”„‟]/g, '"')
+    .replace(/[’‘ʼ]/g, "'")
+    .replace(/[—–]/g, '-')
+    .replace(/…/g, '...')
+    .replace(/œ/g, 'oe')
+    .replace(/Œ/g, 'Oe')
+    .replace(/æ/g, 'ae')
+    .replace(/Æ/g, 'Ae')
+    // Strip astral chars (emoji), BMP symbol/emoji blocks, invisible format/bidi/variation chars, C0/C1 controls
+    .replace(/[\u{10000}-\u{10FFFF}]/gu, '')
+    .replace(/[\u2300-\u27BF\u2B00-\u2BFF]/g, '')
+    .replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFE00-\uFE0F\uFEFF]/g, '');
+
+  const lines = cleaned
+    .split('\n')
+    .map((line) => line.trimEnd());
+
+  // Strip only leading/trailing blank lines (keeps line-1 indentation on pasted code)
+  while (lines.length > 0 && lines[0].trim() === '') lines.shift();
+  while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop();
+
+  // Dedent by common leading indentation across non-empty lines
+  let minIndent = Infinity;
+  for (const line of lines) {
+    if (line.length === 0) continue;
+    const match = /^ */.exec(line);
+    if (match) minIndent = Math.min(minIndent, match[0].length);
+  }
+  const normalized =
+    minIndent > 0 && Number.isFinite(minIndent)
+      ? lines.map((line) => (line.length >= minIndent ? line.slice(minIndent) : line)).join('\n')
+      : lines.join('\n');
+
+  return normalized.slice(0, maxChars).trimEnd();
 }

@@ -8,9 +8,15 @@ export const DEFAULT_PROFILE: Profile = {
   pseudo: detectUiLanguage() === 'fr' ? 'Joueur' : 'Player',
   theme: 'dark',
   sounds: true,
+  soundProfile: 'soft',
   defaultLanguage: 'en',
   uiLanguage: detectUiLanguage(),
   focusTimeoutSec: 5,
+  zenMode: false,
+  fontSize: 'md',
+  caretStyle: 'bar',
+  showGhost: true,
+  keyboardLayout: detectUiLanguage() === 'fr' ? 'azerty' : 'qwerty',
   createdAt: 0,
   lastActiveAt: 0,
 };
@@ -29,6 +35,14 @@ export async function getProfile(): Promise<Profile> {
 }
 
 export async function updateProfile(patch: Partial<Profile>): Promise<void> {
-  const current = await getProfile();
-  await db.profile.put({ ...current, ...patch, id: 'default', lastActiveAt: Date.now() });
+  await db.transaction('rw', db.profile, async () => {
+    const current = await getProfile();
+    const merged = profileSchema.parse({
+      ...current,
+      ...patch,
+      id: 'default',
+      lastActiveAt: Date.now(),
+    });
+    await db.profile.put(merged);
+  });
 }

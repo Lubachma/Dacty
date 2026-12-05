@@ -19,12 +19,16 @@ describe('DevPage', () => {
     render(<MemoryRouter><DevPage /></MemoryRouter>);
     expect(screen.getByRole('button', { name: 'C' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Python' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'TypeScript' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rust' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bash' })).toBeInTheDocument();
     expect(screen.getByText('Programme')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'TypeScript' }));
     await userEvent.click(screen.getByRole('button', { name: 'Démarrer' }));
     expect(await screen.findByTestId('typing-area')).toBeInTheDocument();
     const state = useRunStore.getState();
     expect(state.config?.mode).toBe('free');
-    expect(['c', 'python']).toContain(state.config?.language);
+    expect(state.config?.language).toBe('ts');
     expect(state.typing?.text).toContain('\n'); // raw code, multi-line preserved
   });
 });

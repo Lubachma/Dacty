@@ -37,14 +37,26 @@ describe('completeRun', () => {
     expect(result.newRecords).toEqual(['wpm', 'longest']);
   });
 
-  it('accorde aussi le record de précision sur une 1re run >= 10 s et arrondit durationMs', async () => {
-    let s = createRun('ab');
-    s = typeChar(s, 'a', 1000.25);
-    s = typeChar(s, 'b', 11_000.85); // 10000.6ms
+  it('accorde aussi le record de précision sur une 1re run >= 10 s (>= 20 car.) et arrondit durationMs', async () => {
+    const text = 'a'.repeat(20);
+    let s = createRun(text);
+    for (let i = 0; i < 19; i++) s = typeChar(s, 'a', 1000.25 + i * 500);
+    s = typeChar(s, 'a', 11_000.85); // 10000.6ms
     const result = await completeRun(s, config, 9999);
     expect(result.run.durationMs).toBe(10_001);
     expect(result.newRecords).toEqual(['wpm', 'longest', 'accuracy']);
     expect(await allRuns()).toHaveLength(1);
+  });
+
+  it('n’enregistre pas un sprint contre-la-montre vide (0 caractère correct)', async () => {
+    const { finishNow } = await import('@/engine/typingEngine');
+    let s = createRun('abcdef');
+    s = typeChar(s, 'x', 1000);
+    s = finishNow(s, 16_000);
+    const result = await completeRun(s, { ...config, timeLimitSec: 15, textId: 'timed-15s' }, 9999);
+    expect(result.unranked).toBe(true);
+    expect(result.newRecords).toEqual([]);
+    expect(await allRuns()).toHaveLength(0);
   });
 
   it("exclut l'auto-indentation synthétique du calcul WPM final", async () => {
@@ -55,6 +67,23 @@ describe('completeRun', () => {
     s = typeChar(s, 'b', 7000); // 3 typed chars in 6s -> (3/5)/0.1 = 6 WPM (not 14 WPM)
     const result = await completeRun(s, config, 9999);
     expect(result.run.wpm).toBeCloseTo(6, 1);
+  });
+
+  it('ne persiste rien sur une run unranked (texte personnalisé)', async () => {
+    const state = finishClean('hello world test');
+    const result = await completeRun(state, { ...config, textId: 'custom', unranked: true }, 9999);
+    expect(result.unranked).toBe(true);
+    expect(await allRuns()).toHaveLength(0);
+    expect(await db.ghosts.count()).toBe(0);
+    expect(await db.keyStats.count()).toBe(0);
+  });
+
+  it('enregistre un fantôme PB, les stats de touches et le défi du jour', async () => {
+    const dailyCfg: RunConfig = { ...config, mode: 'daily', dailyDay: '2026-12-05', textId: 'daily-2026-12-05-fr-001' };
+    await completeRun(finishClean('abcdef'), dailyCfg, 9999);
+    expect(await db.ghosts.count()).toBe(1);
+    expect(await db.keyStats.count()).toBe(6);
+    expect(await db.daily.count()).toBe(1);
   });
 
   it('pénalise la précision si des erreurs ont été corrigées', async () => {

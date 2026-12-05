@@ -16,7 +16,7 @@ const KINDS = [
   },
   {
     name: 'code',
-    langs: ['c', 'python'],
+    langs: ['c', 'python', 'ts', 'rust', 'bash'],
     freeCount: 15,
     freeLastId: 15,
     quotes: 0,
@@ -108,4 +108,4 @@ if (errors.length > 0) {
   for (const e of errors) console.error(`  - ${e}`);
   process.exit(1);
 }
-console.log('Corpus valide : 2 langues × (30+10) + 2 langages × (15+10).');
+console.log('Corpus valide : 2 langues × (30+10) + 5 langages × (15+10).');

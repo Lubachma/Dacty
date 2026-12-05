@@ -10,6 +10,7 @@
   --color-line: var(--line);
   --color-ok: var(--ok);
   --color-err: var(--err);
+  --color-err-strong: var(--err-strong);
 }
 
 :root {
@@ -22,6 +23,7 @@
   --line: #232d3a;
   --ok: #3fb950;
   --err: #f85149;
+  --err-strong: #c92a2a; /* blanc dessus : 5,46:1 — bouton destructif confirmé */
   --tier-bronze-bg: #2e1d10;
   --tier-bronze-fg: #f59e0b;
   --tier-bronze-border: #92400e;
@@ -40,6 +42,20 @@
   --tier-challenger-bg: #26183d;
   --tier-challenger-fg: #d8b4fe;
   --tier-challenger-border: #7c3aed;
+  --syn-keyword: #c084fc;
+  --syn-string: #f59e0b;
+  --syn-comment: #8b98a5;
+  --syn-number: #38bdf8;
+  --syn-type: #60a5fa;
+  --heat-ok-bg: #0f291a;
+  --heat-ok-fg: #4ade80;
+  --heat-ok-border: #15803d;
+  --heat-warn-bg: #2f2008;
+  --heat-warn-fg: #fbbf24;
+  --heat-warn-border: #b45309;
+  --heat-err-bg: #3b1219;
+  --heat-err-fg: #ff8585;
+  --heat-err-border: #b91c1c;
 }
 
 html[data-theme="light"] {
@@ -52,6 +68,7 @@ html[data-theme="light"] {
   --line: #d1d9e0;
   --ok: #1a7f37;
   --err: #d1242f;
+  --err-strong: #c92a2a;
   --tier-bronze-bg: #fef3c7;
   --tier-bronze-fg: #92400e;
   --tier-bronze-border: #d97706;
@@ -70,6 +87,20 @@ html[data-theme="light"] {
   --tier-challenger-bg: #f3e8ff;
   --tier-challenger-fg: #6b21a8;
   --tier-challenger-border: #9333ea;
+  --syn-keyword: #7c3aed;
+  --syn-string: #9a3412;
+  --syn-comment: #57606a;
+  --syn-number: #0369a1;
+  --syn-type: #1d4ed8;
+  --heat-ok-bg: #dcfce7;
+  --heat-ok-fg: #166534;
+  --heat-ok-border: #16a34a;
+  --heat-warn-bg: #fef3c7;
+  --heat-warn-fg: #92400e;
+  --heat-warn-border: #d97706;
+  --heat-err-bg: #fee2e2;
+  --heat-err-fg: #991b1b;
+  --heat-err-border: #dc2626;
 }
 
 @layer base {
@@ -77,9 +108,20 @@ html[data-theme="light"] {
     cursor: pointer;
   }
 
-  :is(button, a, input, select):focus-visible {
+  :is(button, a, input, select, textarea):focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

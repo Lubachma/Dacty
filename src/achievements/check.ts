@@ -1,7 +1,8 @@
 import { db } from '@/db/db';
 import { allRuns } from '@/db/runsRepo';
 import { getProgress } from '@/db/challengerRepo';
-import type { RunRecord } from '@/db/types';
+import type { ChallengerProgress, RunRecord } from '@/db/types';
+import { ALL_LANGUAGES, type Language } from '@/texts/types';
 import {
   ACHIEVEMENTS, type AchievementContext, type AchievementDef,
 } from './definitions';
@@ -23,15 +24,19 @@ export function computeStreak(dates: number[], now: number): number {
 }
 
 export async function buildContext(newRun: RunRecord, now = newRun.date): Promise<AchievementContext> {
-  const [runs, fr, en, c, python] = await Promise.all([
-    allRuns(), getProgress('fr'), getProgress('en'), getProgress('c'), getProgress('python'),
+  const [runs, ...progressList] = await Promise.all([
+    allRuns(),
+    ...ALL_LANGUAGES.map((lang) => getProgress(lang)),
   ]);
+  const progress = Object.fromEntries(
+    ALL_LANGUAGES.map((lang, i) => [lang, progressList[i]]),
+  ) as Record<Language, ChallengerProgress>;
   return {
     newRun,
     runs,
     totalChars: runs.reduce((sum, r) => sum + r.chars, 0),
     streakDays: computeStreak(runs.map((r) => r.date), now),
-    progress: { fr, en, c, python },
+    progress,
     now,
   };
 }

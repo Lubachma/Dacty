@@ -48,4 +48,21 @@ describe('contraste du thème (WCAG AA, lu depuis index.css)', () => {
       ).toBeGreaterThanOrEqual(4.5);
     }
   });
+
+  it('coloration syntaxique : chaque token ≥ 4,5:1 en sombre et en clair', () => {
+    const tokens = ['keyword', 'string', 'comment', 'number', 'type'] as const;
+    for (const k of tokens) {
+      expect(ratio(token(root, `syn-${k}`), '#141b24'), `dark syn-${k}`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(token(light, `syn-${k}`), token(light, 'bg')), `light syn-${k}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('heatmap & bouton destructif : ≥ 4,5:1 en sombre et en clair', () => {
+    expect(ratio('#ffffff', token(root, 'err-strong'))).toBeGreaterThanOrEqual(4.5);
+    expect(ratio('#ffffff', token(light, 'err-strong'))).toBeGreaterThanOrEqual(4.5);
+    for (const level of ['ok', 'warn', 'err'] as const) {
+      expect(ratio(token(root, `heat-${level}-fg`), token(root, `heat-${level}-bg`)), `dark heat-${level}`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(token(light, `heat-${level}-fg`), token(light, `heat-${level}-bg`)), `light heat-${level}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });

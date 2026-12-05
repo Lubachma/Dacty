@@ -7,6 +7,7 @@ import { useSettings } from '@/state/settingsStore';
 // secondary pages as dynamic imports: kept out of the initial chunk
 const PlayPage = lazy(() => import('@/ui/pages/PlayPage').then((m) => ({ default: m.PlayPage })));
 const DevPage = lazy(() => import('@/ui/pages/DevPage').then((m) => ({ default: m.DevPage })));
+const DailyPage = lazy(() => import('@/ui/pages/DailyPage').then((m) => ({ default: m.DailyPage })));
 const ChallengerPage = lazy(() =>
   import('@/ui/pages/ChallengerPage').then((m) => ({ default: m.ChallengerPage })),
 );
@@ -34,6 +35,7 @@ export default function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/play" element={<PlayPage />} />
           <Route path="/dev" element={<DevPage />} />
+          <Route path="/daily" element={<DailyPage />} />
           <Route path="/challenger" element={<ChallengerPage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />
           <Route path="/achievements" element={<AchievementsPage />} />

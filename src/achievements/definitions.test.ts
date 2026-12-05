@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ACHIEVEMENTS, type AchievementContext } from './definitions';
-import type { RunRecord } from '@/db/types';
-import type { Language } from '@/texts/types';
+import type { ChallengerProgress, RunRecord } from '@/db/types';
+import { ALL_LANGUAGES, type Language } from '@/texts/types';
 
 const opts = { punctuation: true, specialChars: true, digits: true, accents: true };
 
@@ -13,20 +13,20 @@ function run(patch: Partial<RunRecord>): RunRecord {
   };
 }
 
-const emptyProgress = (language: Language) => ({
+const emptyProgress = (language: Language): ChallengerProgress => ({
   language, bestByText: {}, total: 0, tier: null, tierHistory: [],
 });
+
+const allEmptyProgress = (overrides: Partial<Record<Language, ChallengerProgress>> = {}): AchievementContext['progress'] =>
+  Object.fromEntries(
+    ALL_LANGUAGES.map((l) => [l, overrides[l] ?? emptyProgress(l)]),
+  ) as Record<Language, ChallengerProgress>;
 
 function ctx(patch: Partial<AchievementContext>): AchievementContext {
   const r = run({});
   return {
     newRun: r, runs: [r], totalChars: 250, streakDays: 1,
-    progress: {
-      fr: emptyProgress('fr'),
-      en: emptyProgress('en'),
-      c: emptyProgress('c'),
-      python: emptyProgress('python'),
-    },
+    progress: allEmptyProgress(),
     now: 1_000_000, ...patch,
   };
 }
@@ -89,24 +89,23 @@ describe('definitions', () => {
   });
 
   it('gold-any et gold-both lisent les tiers des deux langues', () => {
-    const gold = { ...emptyProgress('fr' as Language), tier: 'or' as const };
-    const empty = { en: emptyProgress('en'), c: emptyProgress('c'), python: emptyProgress('python') };
-    expect(def('gold-any').isUnlocked(ctx({ progress: { fr: gold, ...empty } }))).toBe(true);
-    expect(def('gold-both').isUnlocked(ctx({ progress: { fr: gold, ...empty } }))).toBe(false);
-    expect(def('gold-both').isUnlocked(ctx({
-      progress: { fr: gold, en: { ...gold, language: 'en' as Language }, c: emptyProgress('c'), python: emptyProgress('python') },
-    }))).toBe(true);
+    const goldFr = { ...emptyProgress('fr'), tier: 'or' as const };
+    const goldEn = { ...emptyProgress('en'), tier: 'or' as const };
+    expect(def('gold-any').isUnlocked(ctx({ progress: allEmptyProgress({ fr: goldFr }) }))).toBe(true);
+    expect(def('gold-both').isUnlocked(ctx({ progress: allEmptyProgress({ fr: goldFr }) }))).toBe(false);
+    expect(def('gold-both').isUnlocked(ctx({ progress: allEmptyProgress({ fr: goldFr, en: goldEn }) }))).toBe(true);
   });
 
   it('hello-world se débloque sur une run en langage de code', () => {
     expect(def('hello-world').isUnlocked(ctx({ newRun: run({ language: 'python' }) }))).toBe(true);
+    expect(def('hello-world').isUnlocked(ctx({ newRun: run({ language: 'rust' }) }))).toBe(true);
     expect(def('hello-world').isUnlocked(ctx({ newRun: run({ language: 'fr' }) }))).toBe(false);
   });
 
   it('dev-10 compte les runs en langages de code', () => {
     const runs = Array.from({ length: 9 }, () => run({ language: 'c' }));
     expect(def('dev-10').isUnlocked(ctx({ runs }))).toBe(false);
-    expect(def('dev-10').isUnlocked(ctx({ runs: [...runs, run({ language: 'python' })] }))).toBe(true);
+    expect(def('dev-10').isUnlocked(ctx({ runs: [...runs, run({ language: 'ts' })] }))).toBe(true);
     expect(def('dev-10').progress?.(ctx({ runs }))).toBe(9);
   });
 
@@ -117,15 +116,16 @@ describe('definitions', () => {
   });
 
   it('gold-any considère aussi les ligues de code', () => {
-    const goldC = { ...emptyProgress('c' as Language), tier: 'or' as const };
-    const progress = { fr: emptyProgress('fr'), en: emptyProgress('en'), c: goldC, python: emptyProgress('python') };
+    const goldC = { ...emptyProgress('c'), tier: 'or' as const };
+    const progress = allEmptyProgress({ c: goldC });
     expect(def('gold-any').isUnlocked(ctx({ progress }))).toBe(true);
     expect(def('gold-both').isUnlocked(ctx({ progress }))).toBe(false); // gold-both stays fr+en
   });
 
-  it('no-backspace exige zéro backspace sur au moins 30 caractères', () => {
-    expect(def('no-backspace').isUnlocked(ctx({ newRun: run({ backspaces: 0, chars: 30 }) }))).toBe(true);
-    expect(def('no-backspace').isUnlocked(ctx({ newRun: run({ backspaces: 0, chars: 29 }) }))).toBe(false);
+  it('no-backspace exige zéro backspace et zéro erreur sur au moins 30 caractères', () => {
+    expect(def('no-backspace').isUnlocked(ctx({ newRun: run({ backspaces: 0, errors: 0, chars: 30 }) }))).toBe(true);
+    expect(def('no-backspace').isUnlocked(ctx({ newRun: run({ backspaces: 0, errors: 1, chars: 30 }) }))).toBe(false);
+    expect(def('no-backspace').isUnlocked(ctx({ newRun: run({ backspaces: 0, errors: 0, chars: 29 }) }))).toBe(false);
   });
 
   it('night-owl vérifie l\'heure locale de fin de run', () => {

@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 interface SparklineProps {
   data: number[];
   width?: number;
@@ -10,7 +12,7 @@ interface SparklineProps {
   max?: number;
   /** optional unit suffix shown in range labels and tooltips */
   unit?: string;
-  /** optional per-point x-axis labels for hover tooltips */
+  /** optional per-point x-axis labels for hover/focus readout */
   pointLabels?: string[];
   /** show min/max caption beneath the chart */
   showRange?: boolean;
@@ -27,6 +29,7 @@ export function Sparkline({
   pointLabels,
   showRange = false,
 }: SparklineProps) {
+  const [activeIdx, setActiveIdx] = useState<number | null>(null);
   if (data.length === 0) return null;
   const dataMin = Math.min(...data);
   const dataMax = Math.max(...data);
@@ -61,6 +64,7 @@ export function Sparkline({
   const step = width / (data.length - 1);
   const coords = data.map((v, i) => ({ x: Math.round(i * step), y: yFor(v), v }));
   const points = coords.map((p) => `${p.x},${p.y}`).join(' ');
+  const activePoint = activeIdx !== null ? coords[activeIdx] : null;
 
   return (
     <div>
@@ -73,15 +77,42 @@ export function Sparkline({
           strokeLinejoin="round"
           strokeLinecap="round"
         />
-        {pointLabels && coords.map((p, i) => (
-          <circle key={i} cx={p.x} cy={p.y} r="3" fill="var(--accent)" className="opacity-0 transition-opacity hover:opacity-100">
-            <title>{`${pointLabels[i]}: ${p.v.toFixed(1)}${unit}`}</title>
-          </circle>
-        ))}
+        {pointLabels && coords.map((p, i) => {
+          const tip = `${pointLabels[i]}: ${p.v.toFixed(1)}${unit}`;
+          return (
+            <g
+              key={i}
+              tabIndex={0}
+              role="button"
+              aria-label={tip}
+              onMouseEnter={() => setActiveIdx(i)}
+              onMouseLeave={() => setActiveIdx(null)}
+              onFocus={() => setActiveIdx(i)}
+              onBlur={() => setActiveIdx(null)}
+              onClick={() => setActiveIdx((prev) => (prev === i ? null : i))}
+              className="cursor-pointer outline-none"
+            >
+              <circle cx={p.x} cy={p.y} r="10" fill="transparent" />
+              <circle
+                cx={p.x}
+                cy={p.y}
+                r="3.5"
+                fill="var(--accent)"
+                className={activeIdx === i ? 'opacity-100' : 'opacity-0'}
+              >
+                <title>{tip}</title>
+              </circle>
+            </g>
+          );
+        })}
       </svg>
-      {showRange && (
+      {(showRange || activePoint) && (
         <div className="mt-1 flex justify-between font-type text-xs text-muted">
-          <span>min {Math.round(dataMin)}{unit}</span>
+          <span>
+            {activePoint && activeIdx !== null && pointLabels
+              ? `${pointLabels[activeIdx]}: ${activePoint.v.toFixed(1)}${unit}`
+              : `min ${Math.round(dataMin)}${unit}`}
+          </span>
           <span>max {Math.round(dataMax)}{unit}</span>
         </div>
       )}

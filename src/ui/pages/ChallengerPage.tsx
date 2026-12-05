@@ -11,10 +11,8 @@ import { ALL_OPTIONS_ON, applyOptions } from '@/texts/normalize';
 import { getProgress } from '@/db/challengerRepo';
 import type { ChallengerProgress } from '@/db/types';
 import { nextTier, TIER_THRESHOLDS } from '@/scoring/league';
-import { isCodeLanguage, LANGUAGE_LABELS, type Language } from '@/texts/types';
+import { ALL_LANGUAGES, isCodeLanguage, LANGUAGE_LABELS, type Language } from '@/texts/types';
 import type { RunConfig } from '@/game/runFlow';
-
-const VALID_LANGS: readonly Language[] = ['fr', 'en', 'c', 'python'];
 
 const matchesChallenger = (config: RunConfig): boolean => config.mode === 'challenger';
 
@@ -41,8 +39,15 @@ function LeagueCard({ progress, lang }: { progress: ChallengerProgress; lang: Ui
       </div>
       {next && (
         <div>
-          <div className="h-2 overflow-hidden rounded-full bg-line">
-            <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${pct}%` }} />
+          <div
+            role="progressbar"
+            aria-label={t('challenger.nextTier', { total: progress.total, threshold: next.threshold, tier: tierLabel(next.tier, lang) })}
+            aria-valuenow={pct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="h-2 overflow-hidden rounded-full bg-line"
+          >
+            <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${Math.max(0, pct)}%` }} />
           </div>
           <p className="mt-1 text-xs text-muted">
             {t('challenger.nextTier', { total: progress.total, threshold: next.threshold, tier: tierLabel(next.tier, lang) })}
@@ -70,12 +75,14 @@ export function ChallengerPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const paramLang = searchParams.get('lang') as Language | null;
   const initialLang: Language =
-    paramLang && VALID_LANGS.includes(paramLang) ? paramLang : profile.defaultLanguage;
+    paramLang && ALL_LANGUAGES.includes(paramLang) ? paramLang : profile.defaultLanguage;
   const [language, setLanguage] = useState<Language>(initialLang);
   const [progress, setProgress] = useState<ChallengerProgress | null>(null);
 
   useEffect(() => {
-    if (!paramLang || !VALID_LANGS.includes(paramLang)) {
+    if (paramLang && ALL_LANGUAGES.includes(paramLang)) {
+      setLanguage(paramLang);
+    } else {
       setLanguage(profile.defaultLanguage);
     }
   }, [profile.defaultLanguage, paramLang]);
@@ -107,11 +114,22 @@ export function ChallengerPage() {
   }, [refresh]);
 
   const play = (textId: string, targetLang: Language = language) => {
-    const entry = getOfficialTexts(targetLang).find((item) => item.id === textId);
+    const official = getOfficialTexts(targetLang);
+    const entry = official.find((item) => item.id === textId);
     if (!entry) return;
     // code is always raw (applyOptions would destroy line breaks)
     const text = isCodeLanguage(targetLang) ? entry.text : applyOptions(entry.text, ALL_OPTIONS_ON);
-    start({ mode: 'challenger', language: targetLang, textId, options: ALL_OPTIONS_ON, source: entry.source }, text);
+    start(
+      {
+        mode: 'challenger',
+        language: targetLang,
+        textId,
+        options: ALL_OPTIONS_ON,
+        source: entry.source,
+        officialIds: official.map((item) => item.id),
+      },
+      text,
+    );
   };
 
   const texts = getOfficialTexts(language);
@@ -128,7 +146,7 @@ export function ChallengerPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-bold">{t('challenger.title')}</h1>
           <div className="flex flex-wrap gap-2">
-            {VALID_LANGS.map((l) => (
+            {ALL_LANGUAGES.map((l) => (
               <button
                 key={l}
                 type="button"

@@ -4,7 +4,7 @@ import type { GameMode, RunRecord } from '@/db/types';
 import { useSettings } from '@/state/settingsStore';
 import { useDateFormatter, useT } from '@/i18n';
 import { getOfficialTexts, getTexts } from '@/texts/corpus';
-import { LANGUAGE_LABELS, type Language } from '@/texts/types';
+import { ALL_LANGUAGES, isCodeLanguage, LANGUAGE_LABELS, type Language } from '@/texts/types';
 
 function previewOption(raw: string, maxLen = 40): string {
   const flat = raw.replace(/\s+/g, ' ').trim();
@@ -20,6 +20,8 @@ function BestCard({ label, value, sub }: { label: string; value: string; sub: st
     </div>
   );
 }
+
+const TIMED_IDS = ['timed-15s', 'timed-30s', 'timed-60s'] as const;
 
 export function LeaderboardPage() {
   const t = useT();
@@ -48,7 +50,12 @@ export function LeaderboardPage() {
     };
   }, []);
 
-  const textChoices = mode === 'challenger' ? getOfficialTexts(language) : getTexts(language);
+  const textChoices =
+    mode === 'challenger'
+      ? getOfficialTexts(language)
+      : mode === 'free'
+        ? getTexts(language)
+        : [];
 
   useEffect(() => {
     let active = true;
@@ -86,46 +93,64 @@ export function LeaderboardPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        {(['free', 'challenger'] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            aria-pressed={mode === m}
-            onClick={() => { setMode(m); setTextId(''); }}
-            className={`rounded-xl border px-4 py-1.5 font-bold transition-colors ${
-              mode === m ? 'border-accent bg-accent/15 text-text' : 'border-line text-muted hover:text-text'
-            }`}
-          >
-            {m === 'free' ? t('leaderboard.mode.free') : t('leaderboard.mode.challenger')}
-          </button>
-        ))}
-        {(['fr', 'en', 'c', 'python'] as const).map((l) => (
-          <button
-            key={l}
-            type="button"
-            aria-pressed={language === l}
-            onClick={() => { setLanguage(l); setTextId(''); }}
-            className={`rounded-xl border px-4 py-1.5 font-bold transition-colors ${
-              language === l ? 'border-accent bg-accent/15 text-text' : 'border-line text-muted hover:text-text'
-            }`}
-          >
-            {LANGUAGE_LABELS[l]}
-          </button>
-        ))}
-        <select
-          aria-label={t('leaderboard.textAria')}
-          value={textId}
-          onChange={(e) => setTextId(e.target.value)}
-          className="rounded-xl border border-line bg-bg px-3 py-1.5 text-sm"
-        >
-          <option value="">{t('leaderboard.allTexts')}</option>
-          {textChoices.map((entry) => (
-            <option key={entry.id} value={entry.id}>
-              {entry.id} — {previewOption(entry.text, 40)}
-            </option>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label="Mode" className="flex flex-wrap gap-2">
+            {(['free', 'challenger', 'daily'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={mode === m}
+                onClick={() => { setMode(m); setTextId(''); }}
+                className={`rounded-xl border px-4 py-1.5 font-bold transition-colors ${
+                  mode === m ? 'border-accent bg-accent/15 text-text' : 'border-line text-muted hover:text-text'
+                }`}
+              >
+                {m === 'free'
+                  ? t('leaderboard.mode.free')
+                  : m === 'challenger'
+                    ? t('leaderboard.mode.challenger')
+                    : t('leaderboard.mode.daily')}
+              </button>
+            ))}
+          </div>
+          {mode !== 'daily' && (
+            <select
+              aria-label={t('leaderboard.textAria')}
+              value={textId}
+              onChange={(e) => setTextId(e.target.value)}
+              className="rounded-xl border border-line bg-bg px-3 py-1.5 text-sm"
+            >
+              <option value="">{t('leaderboard.allTexts')}</option>
+              {mode === 'free' && !isCodeLanguage(language) && TIMED_IDS.map((id) => (
+                <option key={id} value={id}>
+                  {t('play.mode.timed')} ({id.replace('timed-', '')})
+                </option>
+              ))}
+              {textChoices.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.id} — {previewOption(entry.text, 40)}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        <div role="group" aria-label={t('play.language')} className="flex flex-wrap gap-2">
+          {ALL_LANGUAGES.map((l) => (
+            <button
+              key={l}
+              type="button"
+              aria-pressed={language === l}
+              onClick={() => { setLanguage(l); setTextId(''); }}
+              className={`rounded-xl border px-3.5 py-1 text-sm font-bold transition-colors ${
+                language === l ? 'border-accent bg-accent/15 text-text' : 'border-line text-muted hover:text-text'
+              }`}
+            >
+              {LANGUAGE_LABELS[l]}
+            </button>
           ))}
-        </select>
+        </div>
       </div>
 
       {rows.length === 0 ? (
@@ -137,24 +162,32 @@ export function LeaderboardPage() {
           <table className="w-full text-left text-sm">
             <thead className="bg-surface text-xs uppercase tracking-wide text-muted">
               <tr>
-                <th className="px-4 py-2">{t('leaderboard.col.rank')}</th>
-                <th className={`px-4 py-2 ${mode === 'free' ? 'text-accent' : ''}`}>
-                  WPM{mode === 'free' ? ' ↓' : ''}
+                <th scope="col" className="px-4 py-2">{t('leaderboard.col.rank')}</th>
+                <th
+                  scope="col"
+                  aria-sort={mode !== 'challenger' ? 'descending' : undefined}
+                  className={`px-4 py-2 ${mode !== 'challenger' ? 'text-accent' : ''}`}
+                >
+                  WPM{mode !== 'challenger' ? ' ↓' : ''}
                 </th>
-                <th className="px-4 py-2">{t('leaderboard.col.accuracy')}</th>
-                <th className={`px-4 py-2 ${mode === 'challenger' ? 'text-accent' : ''}`}>
+                <th scope="col" className="px-4 py-2">{t('leaderboard.col.accuracy')}</th>
+                <th
+                  scope="col"
+                  aria-sort={mode === 'challenger' ? 'descending' : undefined}
+                  className={`px-4 py-2 ${mode === 'challenger' ? 'text-accent' : ''}`}
+                >
                   {t('leaderboard.col.points')}{mode === 'challenger' ? ' ↓' : ''}
                 </th>
-                <th className="px-4 py-2">{t('leaderboard.col.time')}</th>
-                <th className="px-4 py-2">{t('leaderboard.col.text')}</th>
-                <th className="px-4 py-2">{t('leaderboard.col.date')}</th>
+                <th scope="col" className="px-4 py-2">{t('leaderboard.col.time')}</th>
+                <th scope="col" className="px-4 py-2">{t('leaderboard.col.text')}</th>
+                <th scope="col" className="px-4 py-2">{t('leaderboard.col.date')}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r, i) => (
                 <tr key={r.id} className="border-t border-line">
                   <td className="px-4 py-2 font-type font-bold">{i + 1}</td>
-                  <td className={`px-4 py-2 font-type ${mode === 'free' ? 'font-bold text-text' : ''}`}>
+                  <td className={`px-4 py-2 font-type ${mode !== 'challenger' ? 'font-bold text-text' : ''}`}>
                     {r.wpm.toFixed(1)}
                   </td>
                   <td className="px-4 py-2">{Math.round(r.accuracy * 100)}{t('unit.percent')}</td>

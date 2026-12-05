@@ -26,12 +26,15 @@
 
 | Mode | Description |
 |------|-------------|
-| 🎯 **Free practice** — `/play` | Pick a text (French/English, short/medium/long/quote) with difficulty toggles: punctuation, special characters, digits, accents |
-| 💻 **Dev mode** — `/dev` | Type C or Python code (snippets, functions, full programs). Raw code, ×1.4 multiplier, Enter validates line breaks, automatic indentation |
-| 🏆 **Challenger** — `/challenger` | The ranked mode: 10 official texts per language (French, English) **and** per programming language (C, Python), official conditions |
+| 🎯 **Free practice** — `/play` | Fixed text (French/English, short/medium/long/quote), timed sprints (15/30/60 s), unranked custom text, weak-key practice, difficulty toggles and Sudden Death mode |
+| 💻 **Dev mode** — `/dev` | Type **C, Python, TypeScript, Rust or Bash** code (snippets, functions, full programs) with lightweight syntax highlighting, ×1.4 multiplier and automatic indentation |
+| 📅 **Daily challenge** — `/daily` | Deterministic daily text shared by date (100 % local), daily streak and 7-day calendar strip |
+| 🏆 **Challenger** — `/challenger` | The ranked mode: 10 official texts per language (French, English) **and** per programming language (C, Python, TypeScript, Rust, Bash), PB ghost cursor + live pace delta |
 | 🏅 **Achievements** — `/achievements` | 28 achievements in 6 categories |
 | 📊 **Leaderboards** — `/leaderboard` | Local top 10 per mode/language/text + personal records |
-| 📈 **Stats** — `/stats` | Average WPM and accuracy over 30 days, play streaks |
+| 📈 **Stats** — `/stats` | Average WPM and accuracy over 30 days by language, play streaks and AZERTY / QWERTY weak-keys heatmap |
+| ⚙️ **Settings** — `/settings` | Zen mode, PB ghost cursor, font size, caret style, 3 Web Audio sound profiles, JSON backup export/import |
+| 📱 **Offline PWA** | Web manifest + build-generated Service Worker: installable and 100 % offline-ready |
 
 ### Challenger leagues
 

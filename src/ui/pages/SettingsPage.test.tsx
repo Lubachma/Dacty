@@ -72,4 +72,15 @@ describe('SettingsPage', () => {
     expect(useSettings.getState().profile.focusTimeoutSec).toBe(15);
     expect((await getProfile()).focusTimeoutSec).toBe(15);
   });
+
+  it('persiste mode Zen, style de curseur et taille de texte', async () => {
+    render(<MemoryRouter><SettingsPage /></MemoryRouter>);
+    await userEvent.click(await screen.findByRole('switch', { name: /Mode Zen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Bloc' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Grand' }));
+    const saved = await getProfile();
+    expect(saved.zenMode).toBe(true);
+    expect(saved.caretStyle).toBe('block');
+    expect(saved.fontSize).toBe('lg');
+  });
 });

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { runRecordSchema } from './schemas';
+import {
+  challengerProgressSchema,
+  dailyRecordSchema,
+  ghostRecordSchema,
+  runRecordSchema,
+} from './schemas';
 import type { RunRecord } from './types';
 
 const valid: RunRecord = {
@@ -45,7 +50,41 @@ describe('runRecordSchema', () => {
     ['options null', { options: null }],
     ['mode inconnu', { mode: 'ranked' }],
     ['date nulle', { date: 0 }],
+    ['date hors borne JS Date', { date: 9_007_199_254_740_991 }],
   ])('rejette une run avec %s', (_label, patch) => {
     expect(runRecordSchema.safeParse({ ...valid, ...patch }).success).toBe(false);
+  });
+
+  it('rejette timestamps hors borne, splits non monotones, jours impossibles et totaux négatifs', () => {
+    expect(
+      ghostRecordSchema.safeParse({
+        key: 'free:fr:fr-001:1111',
+        wpm: 80,
+        durationMs: 1000,
+        splits: [100, 50], // non-monotonic
+        updatedAt: 1000,
+      }).success,
+    ).toBe(false);
+    expect(
+      dailyRecordSchema.safeParse({
+        key: '9999-99-99:fr',
+        day: '9999-99-99',
+        language: 'fr',
+        textId: 'fr-001',
+        bestWpm: 60,
+        bestAccuracy: 1,
+        attempts: 1,
+        completedAt: 1000,
+      }).success,
+    ).toBe(false);
+    expect(
+      challengerProgressSchema.safeParse({
+        language: 'fr',
+        bestByText: { 'fr-101': -5 },
+        total: -5,
+        tier: null,
+        tierHistory: [{ tier: 'bronze', at: 1e20 }],
+      }).success,
+    ).toBe(false);
   });
 });

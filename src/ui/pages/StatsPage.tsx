@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
 import { allRuns } from '@/db/runsRepo';
-import type { RunRecord } from '@/db/types';
+import { getAllKeyStats } from '@/db/keyStatsRepo';
+import type { KeyStatRecord, RunRecord } from '@/db/types';
 import { computeStreak } from '@/achievements/check';
+import { useSettings } from '@/state/settingsStore';
 import { Sparkline } from '@/ui/components/Sparkline';
+import { KeyboardHeatmap } from '@/ui/components/KeyboardHeatmap';
 import { localeFor, useT, useUiLanguage } from '@/i18n';
-import { LANGUAGE_LABELS, type Language } from '@/texts/types';
+import { ALL_LANGUAGES, LANGUAGE_LABELS, type Language } from '@/texts/types';
 import { dailyAverages } from './statsUtils';
 
 type LangFilter = 'all' | Language;
@@ -21,25 +24,29 @@ function Card({ label, value }: { label: string; value: string }) {
 export function StatsPage() {
   const t = useT();
   const lang = useUiLanguage();
+  const keyboardLayout = useSettings((s) => s.profile.keyboardLayout);
+  const updateSettings = useSettings((s) => s.update);
   const [runs, setRuns] = useState<RunRecord[] | null>(null);
+  const [keyStats, setKeyStats] = useState<KeyStatRecord[]>([]);
   const [filter, setFilter] = useState<LangFilter>('all');
 
   useEffect(() => {
     let active = true;
-    // IndexedDB unavailable: empty array → "no data" states already handled
-    void allRuns()
-      .then((list) => {
-        if (active) setRuns(list);
-      })
-      .catch(() => {
-        if (active) setRuns([]);
-      });
+    // IndexedDB unavailable: empty arrays → "no data" states already handled
+    void Promise.all([
+      allRuns().catch(() => [] as RunRecord[]),
+      getAllKeyStats().catch(() => [] as KeyStatRecord[]),
+    ]).then(([list, keys]) => {
+      if (!active) return;
+      setRuns(list);
+      setKeyStats(keys);
+    });
     return () => {
       active = false;
     };
   }, []);
 
-  if (!runs) return null;
+  if (!runs) return <p className="py-12 text-center text-muted">{t('common.loading')}</p>;
 
   const filtered = filter === 'all' ? runs : runs.filter((r) => r.language === filter);
   const totalChars = filtered.reduce((s, r) => s + r.chars, 0);
@@ -53,7 +60,7 @@ export function StatsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{t('stats.title')}</h1>
         <div className="flex flex-wrap gap-2">
-          {(['all', 'fr', 'en', 'c', 'python'] as const).map((f) => (
+          {(['all', ...ALL_LANGUAGES] as const).map((f) => (
             <button
               key={f}
               type="button"
@@ -123,6 +130,12 @@ export function StatsPage() {
           </section>
         </>
       )}
+
+      <KeyboardHeatmap
+        stats={keyStats}
+        layout={keyboardLayout}
+        onLayoutChange={(layout) => void updateSettings({ keyboardLayout: layout })}
+      />
     </div>
   );
 }

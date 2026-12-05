@@ -7,7 +7,18 @@ import type { ChallengerProgress, RunRecord } from '@/db/types';
 import { TierBadge } from '@/ui/components/TierBadge';
 import { useSettings } from '@/state/settingsStore';
 import { useDateFormatter, useT } from '@/i18n';
-import type { Language } from '@/texts/types';
+import type { TranslationKey } from '@/i18n/fr';
+import { ALL_LANGUAGES, LANGUAGE_LABELS, type Language } from '@/texts/types';
+
+const LEAGUE_KEYS: Record<Language, TranslationKey> = {
+  fr: 'home.league.fr',
+  en: 'home.league.en',
+  c: 'home.league.c',
+  python: 'home.league.python',
+  ts: 'home.league.ts',
+  rust: 'home.league.rust',
+  bash: 'home.league.bash',
+};
 
 function LeagueMini({ lang, label, progress }: { lang: Language; label: string; progress: ChallengerProgress | null }) {
   const t = useT();
@@ -29,29 +40,34 @@ export function HomePage() {
   const pseudo = useSettings((s) => s.profile.pseudo);
   const t = useT();
   const dateFmt = useDateFormatter({ dateStyle: 'short', timeStyle: 'short' });
-  const [progress, setProgress] = useState<Record<Language, ChallengerProgress | null>>({
-    fr: null, en: null, c: null, python: null,
-  });
+  const [progress, setProgress] = useState<Partial<Record<Language, ChallengerProgress>>>({});
   const [recent, setRecent] = useState<RunRecord[]>([]);
 
   useEffect(() => {
     let active = true;
-    for (const lang of ['fr', 'en', 'c', 'python'] as const) {
-      void getProgress(lang)
-        .then((p) => {
-          if (active) setProgress((s) => ({ ...s, [lang]: p }));
-        })
-        .catch(() => { /* IndexedDB unavailable: progress hidden */ });
-    }
-    void recentRuns(5)
-      .then((list) => {
-        if (active) setRecent(list);
-      })
-      .catch(() => { /* IndexedDB unavailable: empty list already handled */ });
+    void Promise.all([
+      Promise.all(ALL_LANGUAGES.map((lang) => getProgress(lang).catch(() => null))),
+      recentRuns(5).catch(() => [] as RunRecord[]),
+    ]).then(([progressList, list]) => {
+      if (!active) return;
+      const next: Partial<Record<Language, ChallengerProgress>> = {};
+      ALL_LANGUAGES.forEach((lang, i) => {
+        if (progressList[i]) next[lang] = progressList[i]!;
+      });
+      setProgress(next);
+      setRecent(list);
+    });
     return () => {
       active = false;
     };
   }, []);
+
+  const modeLabel = (mode: RunRecord['mode']) =>
+    mode === 'challenger'
+      ? t('home.mode.challenger')
+      : mode === 'daily'
+        ? t('home.mode.daily')
+        : t('home.mode.free');
 
   return (
     <div className="flex flex-col gap-10">
@@ -80,6 +96,12 @@ export function HomePage() {
             {t('home.devMode')}
           </Link>
           <Link
+            to="/daily"
+            className="rounded-xl border border-line px-6 py-3 font-bold transition-colors hover:border-accent hover:bg-surface"
+          >
+            {t('home.dailyMode')}
+          </Link>
+          <Link
             to="/challenger"
             className="rounded-xl border border-line px-6 py-3 font-bold transition-colors hover:border-accent hover:bg-surface"
           >
@@ -90,10 +112,9 @@ export function HomePage() {
       </motion.section>
 
       <section className="grid gap-3 sm:grid-cols-2">
-        <LeagueMini lang="fr" label={t('home.league.fr')} progress={progress.fr} />
-        <LeagueMini lang="en" label={t('home.league.en')} progress={progress.en} />
-        <LeagueMini lang="c" label={t('home.league.c')} progress={progress.c} />
-        <LeagueMini lang="python" label={t('home.league.python')} progress={progress.python} />
+        {ALL_LANGUAGES.map((lang) => (
+          <LeagueMini key={lang} lang={lang} label={t(LEAGUE_KEYS[lang])} progress={progress[lang] ?? null} />
+        ))}
       </section>
 
       {recent.length > 0 && (
@@ -108,7 +129,7 @@ export function HomePage() {
                 <span className="font-type font-bold">{r.wpm.toFixed(1)} WPM</span>
                 <span className="text-muted">{Math.round(r.accuracy * 100)}{t('unit.percent')}</span>
                 <span className="rounded-full border border-line px-2 py-0.5 text-xs text-muted">
-                  {r.mode === 'free' ? t('home.mode.free') : t('home.mode.challenger')} · {r.language.toUpperCase()}
+                  {modeLabel(r.mode)} · {LANGUAGE_LABELS[r.language]}
                 </span>
                 <span className="ml-auto text-xs text-muted">{dateFmt.format(r.date)}</span>
               </li>

@@ -73,8 +73,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
       en: 'Complete 10 runs at 98% accuracy or more',
     },
     target: 10,
-    isUnlocked: (ctx) => ctx.runs.filter((r) => r.accuracy >= 0.98).length >= 10,
-    progress: (ctx) => ctx.runs.filter((r) => r.accuracy >= 0.98).length,
+    isUnlocked: (ctx) => ctx.runs.filter((r) => r.accuracy >= 0.98 && r.chars >= 20).length >= 10,
+    progress: (ctx) => ctx.runs.filter((r) => r.accuracy >= 0.98 && r.chars >= 20).length,
   },
   {
     id: 'sharpshooter-50', category: 'precision',
@@ -84,8 +84,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
       en: 'Complete 50 runs at 98% accuracy or more',
     },
     target: 50,
-    isUnlocked: (ctx) => ctx.runs.filter((r) => r.accuracy >= 0.98).length >= 50,
-    progress: (ctx) => ctx.runs.filter((r) => r.accuracy >= 0.98).length,
+    isUnlocked: (ctx) => ctx.runs.filter((r) => r.accuracy >= 0.98 && r.chars >= 20).length >= 50,
+    progress: (ctx) => ctx.runs.filter((r) => r.accuracy >= 0.98 && r.chars >= 20).length,
   },
   ...([10, 50, 100, 500] as const).map((n): AchievementDef => ({
     id: `runs-${n}`,
@@ -153,7 +153,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'hello-world', category: 'dev',
     title: { fr: 'Hello, World!', en: 'Hello, World!' },
-    description: { fr: 'Terminer une run en C ou Python', en: 'Finish a run in C or Python' },
+    description: { fr: 'Terminer une run dans un langage de code', en: 'Finish a run in any code language' },
     isUnlocked: (ctx) => isCodeLanguage(ctx.newRun.language),
   },
   {
@@ -181,7 +181,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
       fr: "Terminer une run d'au moins 30 caractères sans utiliser backspace",
       en: 'Finish a run of at least 30 characters without using backspace',
     },
-    isUnlocked: (ctx) => ctx.newRun.backspaces === 0 && ctx.newRun.chars >= 30,
+    isUnlocked: (ctx) => ctx.newRun.backspaces === 0 && ctx.newRun.errors === 0 && ctx.newRun.chars >= 30,
   },
   {
     id: 'night-owl', category: 'fun',

@@ -12,6 +12,7 @@ const TITLE_KEYS: Record<string, TranslationKey> = {
   '/': 'title.home',
   '/play': 'title.play',
   '/dev': 'title.dev',
+  '/daily': 'title.daily',
   '/challenger': 'title.challenger',
   '/leaderboard': 'title.leaderboard',
   '/achievements': 'title.achievements',

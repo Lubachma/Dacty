@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useRunStore } from '@/state/runStore';
 import { useSettings } from '@/state/settingsStore';
 import { RunSession } from '@/ui/components/RunSession';
+import { Toggle } from '@/ui/components/Toggle';
 import { useT } from '@/i18n';
 import type { TranslationKey } from '@/i18n/fr';
 import { pickText } from '@/texts/corpus';
@@ -17,7 +18,7 @@ const LENGTHS: { value: TextLength; key: TranslationKey }[] = [
 ];
 
 const matchesFreeCode = (config: RunConfig): boolean =>
-  config.mode === 'free' && isCodeLanguage(config.language);
+  config.mode === 'free' && isCodeLanguage(config.language) && !config.unranked;
 
 export function DevPage() {
   const start = useRunStore((s) => s.start);
@@ -28,17 +29,21 @@ export function DevPage() {
     isCodeLanguage(defaultLanguage) ? defaultLanguage : 'python',
   );
   const [length, setLength] = useState<TextLength>('short');
+  const [suddenDeath, setSuddenDeath] = useState(false);
 
-  const begin = (excludeId?: string) => {
-    const entry = pickText(language, length, excludeId);
+  const begin = (excludeId?: string, lang: Language = language, sd: boolean = suddenDeath) => {
+    const entry = pickText(lang, length, excludeId);
     // raw code: never applyOptions (would destroy line breaks)
-    start({ mode: 'free', language, textId: entry.id, options: ALL_OPTIONS_ON }, entry.text);
+    start(
+      { mode: 'free', language: lang, textId: entry.id, options: ALL_OPTIONS_ON, suddenDeath: sd },
+      entry.text,
+    );
   };
 
   return (
     <RunSession
       matchesRun={matchesFreeCode}
-      onReplay={(res) => begin(res.run.textId)}
+      onReplay={(_res, prevConfig) => begin(prevConfig.textId, prevConfig.language, Boolean(prevConfig.suddenDeath))}
     >
       <div className="mx-auto flex max-w-xl flex-col gap-8">
         <div>
@@ -50,7 +55,7 @@ export function DevPage() {
 
         <section>
           <p className="mb-2 text-sm font-semibold text-muted">{t('dev.language')}</p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {CODE_LANGUAGES.map((l) => (
               <button
                 key={l}
@@ -85,6 +90,11 @@ export function DevPage() {
             ))}
           </div>
         </section>
+
+        <div className="flex items-center justify-between rounded-xl border border-line bg-surface px-4 py-2">
+          <span className="text-sm">{t('play.suddenDeath')}</span>
+          <Toggle checked={suddenDeath} onChange={setSuddenDeath} label={t('play.suddenDeath')} />
+        </div>
 
         <button
           type="button"

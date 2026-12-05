@@ -74,14 +74,14 @@ describe('typingEngine', () => {
     expect(isFinished(s)).toBe(true);
   });
 
-  it('enregistre les événements de frappe', () => {
+  it('enregistre les événements de frappe avec expected et deltaMs', () => {
     let s = createRun('ab');
     s = typeChar(s, 'a', 1000);
     s = typeChar(s, 'x', 1100);
     s = pressBackspace(s, 1200);
     expect(s.events).toEqual([
-      { at: 1000, kind: 'char', correct: true },
-      { at: 1100, kind: 'char', correct: false },
+      { at: 1000, kind: 'char', correct: true, expected: 'a' },
+      { at: 1100, kind: 'char', correct: false, expected: 'b', deltaMs: 100 },
       { at: 1200, kind: 'backspace', correct: true },
     ]);
   });

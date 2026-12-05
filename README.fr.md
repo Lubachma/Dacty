@@ -26,12 +26,15 @@
 
 | Mode | Description |
 |------|-------------|
-| 🎯 **Entraînement libre** — `/play` | Texte au choix (français/anglais, court/moyen/long/citation) avec toggles de difficulté : ponctuation, caractères spéciaux, chiffres, accents |
-| 💻 **Mode Dev** — `/dev` | Tape du code C ou Python (extraits, fonctions, programmes complets). Code brut, multiplicateur ×1,4, Entrée valide les sauts de ligne, indentation automatique |
-| 🏆 **Challenger** — `/challenger` | La ranked : 10 textes officiels par langue (français, anglais) **et** par langage (C, Python), conditions officielles |
+| 🎯 **Entraînement libre** — `/play` | Texte fixe (français/anglais, court/moyen/long/citation), contre-la-montre (15/30/60 s), texte personnalisé non classé, entraînement touches faibles, toggles de difficulté et mode Mort subite |
+| 💻 **Mode Dev** — `/dev` | Tape du code **C, Python, TypeScript, Rust ou Bash** (extraits, fonctions, programmes complets) avec coloration syntaxique légère, multiplicateur ×1,4 et indentation automatique |
+| 📅 **Défi du jour** — `/daily` | Un texte déterministe commun chaque jour (100 % local), série quotidienne et historique sur 7 jours |
+| 🏆 **Challenger** — `/challenger` | La ranked : 10 textes officiels par langue (français, anglais) **et** par langage (C, Python, TypeScript, Rust, Bash), curseur fantôme PB + écart temps réel |
 | 🏅 **Succès** — `/achievements` | 28 succès en 6 catégories |
 | 📊 **Classements** — `/leaderboard` | Top 10 local par mode/langue/texte + records personnels |
-| 📈 **Stats** — `/stats` | WPM et précision moyens sur 30 jours, séries de jeu |
+| 📈 **Stats** — `/stats` | WPM et précision moyens sur 30 jours par langue, séries de jeu et heatmap clavier (AZERTY / QWERTY) |
+| ⚙️ **Réglages** — `/settings` | Mode Zen, curseur fantôme PB, taille de police, style de curseur, 3 profils sonores Web Audio, export/import JSON |
+| 📱 **PWA hors-ligne** | Manifeste + Service Worker généré au build : installable et 100 % utilisable sans connexion |
 
 ### Ligues Challenger
 

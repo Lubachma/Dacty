@@ -67,4 +67,24 @@ describe('PlayPage', () => {
     expect(await screen.findByTestId('typing-area')).toBeInTheDocument();
     expect(['fr', 'en']).toContain(useRunStore.getState().config?.language);
   });
+
+  it('permet de lancer un texte personnalisé non classé et un contre-la-montre', async () => {
+    render(<MemoryRouter><PlayPage /></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Texte personnalisé' }));
+    const startBtn = screen.getByRole('button', { name: 'Démarrer' });
+    expect(startBtn).toBeDisabled();
+    await userEvent.type(
+      screen.getByLabelText(/Colle ou saisis ton texte/),
+      'Ceci est un texte personnalisé de test assez long.',
+    );
+    expect(startBtn).toBeEnabled();
+    await userEvent.click(startBtn);
+    expect(useRunStore.getState().config?.unranked).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Arrêter' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Contre-la-montre' }));
+    await userEvent.click(screen.getByRole('button', { name: '15 s' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Démarrer' }));
+    expect(useRunStore.getState().config?.timeLimitSec).toBe(15);
+  });
 });
