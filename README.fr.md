@@ -30,7 +30,7 @@
 | 💻 **Mode Dev** — `/dev` | Tape du code **C, Python, TypeScript, Rust ou Bash** (extraits, fonctions, programmes complets) avec coloration syntaxique légère, multiplicateur ×1,4 et indentation automatique |
 | 📅 **Défi du jour** — `/daily` | Un texte déterministe commun chaque jour (100 % local), série quotidienne et historique sur 7 jours |
 | 🏆 **Challenger** — `/challenger` | La ranked : 10 textes officiels par langue (français, anglais) **et** par langage (C, Python, TypeScript, Rust, Bash), curseur fantôme PB + écart temps réel |
-| 🏅 **Succès** — `/achievements` | 28 succès en 6 catégories |
+| 🏅 **Succès** — `/achievements` | 32 succès en 6 catégories |
 | 📊 **Classements** — `/leaderboard` | Top 10 local par mode/langue/texte + records personnels |
 | 📈 **Stats** — `/stats` | WPM et précision moyens sur 30 jours par langue, séries de jeu et heatmap clavier (AZERTY / QWERTY / QWERTZ) |
 | ⚙️ **Réglages** — `/settings` | Mode Zen, curseur fantôme PB, taille de police, style de curseur, 3 profils sonores Web Audio, export/import JSON |
@@ -82,7 +82,7 @@ src/
 ├── texts/         # corpus fr/en + code C/Python (JSON) + normalisation
 ├── scoring/       # points Challenger + tiers de ligue
 ├── db/            # Dexie : runs, profil, succès, progression Challenger
-├── achievements/  # 28 succès déclaratifs + moteur de déblocage
+├── achievements/  # 32 succès déclaratifs + moteur de déblocage
 ├── game/          # orchestration de fin de run
 ├── i18n/          # dictionnaires bilingues fr/en et hooks de traduction
 ├── state/         # stores Zustand (run, settings, toasts)

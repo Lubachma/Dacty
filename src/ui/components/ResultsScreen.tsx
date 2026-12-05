@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import type { RecordKind, RunConfig, RunResult } from '@/game/runFlow';
 import { pick, useT, useUiLanguage } from '@/i18n';
@@ -46,15 +47,38 @@ interface ResultsScreenProps {
   config?: RunConfig;
   source?: string;
   onReplay: () => void;
+  onNext?: () => void;
   onExit: () => void;
 }
 
-export function ResultsScreen({ result, config, source, onReplay, onExit }: ResultsScreenProps) {
+export function ResultsScreen({ result, config, source, onReplay, onNext, onExit }: ResultsScreenProps) {
   const lang = useUiLanguage();
   const t = useT();
   const pseudo = useSettings((s) => s.profile.pseudo);
   const push = useToasts((s) => s.push);
   const { run } = result;
+
+  // Speedrun keyboard shortcuts: Enter = Replay, N = Next text, Esc = Back
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onExit();
+        return;
+      }
+      if (e.target instanceof Element && e.target.closest('button, a, input, textarea, select')) return;
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        onReplay();
+      } else if ((e.key === 'n' || e.key === 'N') && onNext) {
+        e.preventDefault();
+        onNext();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onReplay, onNext, onExit]);
 
   const modeLabel =
     result.unranked
@@ -199,6 +223,15 @@ export function ResultsScreen({ result, config, source, onReplay, onExit }: Resu
         >
           {t('results.replay')}
         </button>
+        {onNext && (
+          <button
+            type="button"
+            onClick={onNext}
+            className="rounded-xl border border-accent/60 bg-accent/10 px-5 py-2 font-bold text-text transition-colors hover:bg-accent/20"
+          >
+            {t('results.nextText')}
+          </button>
+        )}
         <button
           type="button"
           onClick={onExit}
@@ -223,6 +256,10 @@ export function ResultsScreen({ result, config, source, onReplay, onExit }: Resu
           </button>
         </div>
       </div>
+
+      <p className="text-xs text-muted">
+        {t(onNext ? 'results.shortcutsWithNext' : 'results.shortcuts')}
+      </p>
     </motion.div>
   );
 }

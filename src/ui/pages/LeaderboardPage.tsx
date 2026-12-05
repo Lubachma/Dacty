@@ -28,15 +28,11 @@ export function LeaderboardPage() {
   const defaultLanguage = useSettings((s) => s.profile.defaultLanguage);
   const dateFmt = useDateFormatter({ dateStyle: 'short', timeStyle: 'short' });
   const [mode, setMode] = useState<GameMode>('free');
-  const [language, setLanguage] = useState<Language>(defaultLanguage);
+  const [selectedLang, setSelectedLang] = useState<Language | null>(null);
+  const language: Language = selectedLang ?? defaultLanguage;
   const [textId, setTextId] = useState('');
   const [rows, setRows] = useState<RunRecord[]>([]);
   const [bests, setBests] = useState<Awaited<ReturnType<typeof personalBests>> | null>(null);
-
-  useEffect(() => {
-    setLanguage(defaultLanguage);
-    setTextId('');
-  }, [defaultLanguage]);
 
   useEffect(() => {
     let active = true;
@@ -142,7 +138,7 @@ export function LeaderboardPage() {
               key={l}
               type="button"
               aria-pressed={language === l}
-              onClick={() => { setLanguage(l); setTextId(''); }}
+              onClick={() => { setSelectedLang(l); setTextId(''); }}
               className={`rounded-xl border px-3.5 py-1 text-sm font-bold transition-colors ${
                 language === l ? 'border-accent bg-accent/15 text-text' : 'border-line text-muted hover:text-text'
               }`}

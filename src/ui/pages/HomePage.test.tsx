@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { MemoryRouter } from 'react-router';
 import { db } from '@/db/db';
 import { saveRun } from '@/db/runsRepo';
+import { recordDailyResult } from '@/db/dailyRepo';
+import { dailyDayKey } from '@/game/dailyDates';
 import { setUiLanguage } from '@/test/i18n';
 import { HomePage } from './HomePage';
 
@@ -31,5 +33,12 @@ describe('HomePage', () => {
     });
     render(<MemoryRouter><HomePage /></MemoryRouter>);
     expect(await screen.findByText(/55\.4/)).toBeInTheDocument();
+  });
+
+  it("affiche l'état du Défi du jour dans la grille d'accueil", async () => {
+    const today = dailyDayKey();
+    await recordDailyResult(today, 'fr', `daily-${today}-fr-001`, 78.5, 0.99, Date.now());
+    render(<MemoryRouter><HomePage /></MemoryRouter>);
+    expect(await screen.findByText(/Fait · 78\.5 WPM/)).toBeInTheDocument();
   });
 });

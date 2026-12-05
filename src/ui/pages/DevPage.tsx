@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRunStore } from '@/state/runStore';
 import { useSettings } from '@/state/settingsStore';
+import { loadDevPrefs, saveDevPrefs } from '@/state/sessionPrefs';
 import { RunSession } from '@/ui/components/RunSession';
 import { Toggle } from '@/ui/components/Toggle';
 import { useT } from '@/i18n';
@@ -8,7 +9,7 @@ import type { TranslationKey } from '@/i18n/fr';
 import { pickText } from '@/texts/corpus';
 import { ALL_OPTIONS_ON } from '@/texts/normalize';
 import { CODE_LANGUAGES, isCodeLanguage, LANGUAGE_LABELS } from '@/texts/types';
-import type { Language, TextLength } from '@/texts/types';
+import type { CodeLanguage, Language, TextLength } from '@/texts/types';
 import type { RunConfig } from '@/game/runFlow';
 
 const LENGTHS: { value: TextLength; key: TranslationKey }[] = [
@@ -25,11 +26,25 @@ export function DevPage() {
   const lastTextId = useRunStore((s) => s.config?.textId);
   const defaultLanguage = useSettings((s) => s.profile.defaultLanguage);
   const t = useT();
-  const [language, setLanguage] = useState<Language>(() =>
-    isCodeLanguage(defaultLanguage) ? defaultLanguage : 'python',
-  );
-  const [length, setLength] = useState<TextLength>('short');
-  const [suddenDeath, setSuddenDeath] = useState(false);
+  const savedPrefs = useMemo(() => loadDevPrefs(), []);
+  const [selectedLang, setSelectedLang] = useState<CodeLanguage | null>(savedPrefs?.language ?? null);
+  const language: CodeLanguage =
+    selectedLang ?? (isCodeLanguage(defaultLanguage) ? defaultLanguage : 'python');
+  const [length, setLength] = useState<TextLength>(savedPrefs?.length ?? 'short');
+  const [suddenDeath, setSuddenDeath] = useState(savedPrefs?.suddenDeath ?? false);
+
+  const didMountRef = useRef(false);
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+    saveDevPrefs({
+      language: selectedLang ?? undefined,
+      length,
+      suddenDeath,
+    });
+  }, [selectedLang, length, suddenDeath]);
 
   const begin = (excludeId?: string, lang: Language = language, sd: boolean = suddenDeath) => {
     const entry = pickText(lang, length, excludeId);
@@ -43,7 +58,14 @@ export function DevPage() {
   return (
     <RunSession
       matchesRun={matchesFreeCode}
-      onReplay={(_res, prevConfig) => begin(prevConfig.textId, prevConfig.language, Boolean(prevConfig.suddenDeath))}
+      onReplay={(_res, prevConfig, prevText) =>
+        prevText.length > 0
+          ? start(prevConfig, prevText)
+          : begin(prevConfig.textId, prevConfig.language, Boolean(prevConfig.suddenDeath))
+      }
+      onNext={(_res, prevConfig) =>
+        begin(prevConfig.textId, prevConfig.language, Boolean(prevConfig.suddenDeath))
+      }
     >
       <div className="mx-auto flex max-w-xl flex-col gap-8">
         <div>
@@ -61,7 +83,7 @@ export function DevPage() {
                 key={l}
                 type="button"
                 aria-pressed={language === l}
-                onClick={() => setLanguage(l)}
+                onClick={() => setSelectedLang(l)}
                 className={`rounded-xl border px-4 py-2 font-bold transition-colors ${
                   language === l ? 'border-accent bg-accent/15 text-text' : 'border-line text-muted hover:text-text'
                 }`}

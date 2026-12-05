@@ -1,13 +1,15 @@
 import type { ChallengerProgress, RunRecord } from '@/db/types';
 import type { LocalizedText } from '@/i18n/types';
 import { tierRank, type Tier } from '@/scoring/league';
-import { isCodeLanguage, type Language } from '@/texts/types';
+import { CODE_LANGUAGES, isCodeLanguage, type Language } from '@/texts/types';
 
 export interface AchievementContext {
   newRun: RunRecord;
   runs: RunRecord[];
   totalChars: number;
   streakDays: number;
+  dailyStreak: number;
+  suddenDeath?: boolean;
   progress: Record<Language, ChallengerProgress>;
   now: number;
 }
@@ -86,6 +88,16 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     target: 50,
     isUnlocked: (ctx) => ctx.runs.filter((r) => r.accuracy >= 0.98 && r.chars >= 20).length >= 50,
     progress: (ctx) => ctx.runs.filter((r) => r.accuracy >= 0.98 && r.chars >= 20).length,
+  },
+  {
+    id: 'sudden-death', category: 'precision',
+    title: { fr: 'Sans filet', en: 'No safety net' },
+    description: {
+      fr: "Terminer une run d'au moins 50 caractères en mode Mort subite",
+      en: 'Finish a run of at least 50 characters in Sudden Death mode',
+    },
+    isUnlocked: (ctx) =>
+      ctx.suddenDeath === true && ctx.newRun.errors === 0 && ctx.newRun.chars >= 50,
   },
   ...([10, 50, 100, 500] as const).map((n): AchievementDef => ({
     id: `runs-${n}`,
@@ -175,6 +187,21 @@ export const ACHIEVEMENTS: AchievementDef[] = [
       isCodeLanguage(ctx.newRun.language) && ctx.newRun.accuracy === 1 && ctx.newRun.chars >= 100,
   },
   {
+    id: 'dev-polyglot', category: 'dev',
+    title: { fr: 'Full-stack', en: 'Full-stack' },
+    description: {
+      fr: 'Terminer au moins une run dans chacun des 5 langages de code',
+      en: 'Finish at least one run in each of the 5 code languages',
+    },
+    target: CODE_LANGUAGES.length,
+    isUnlocked: (ctx) => {
+      const seen = new Set(ctx.runs.filter((r) => isCodeLanguage(r.language)).map((r) => r.language));
+      return CODE_LANGUAGES.every((lang) => seen.has(lang));
+    },
+    progress: (ctx) =>
+      new Set(ctx.runs.filter((r) => isCodeLanguage(r.language)).map((r) => r.language)).size,
+  },
+  {
     id: 'no-backspace', category: 'fun',
     title: { fr: 'Droit au but', en: 'Straight to the point' },
     description: {
@@ -215,5 +242,25 @@ export const ACHIEVEMENTS: AchievementDef[] = [
       const sameDay = ctx.runs.filter((r) => new Date(r.date).toDateString() === day);
       return sameDay.some((r) => r.language === 'fr') && sameDay.some((r) => r.language === 'en');
     },
+  },
+  {
+    id: 'daily-first', category: 'fun',
+    title: { fr: 'Rendez-vous quotidien', en: 'Daily ritual' },
+    description: {
+      fr: 'Terminer un Défi du jour',
+      en: 'Complete a Daily challenge',
+    },
+    isUnlocked: (ctx) => ctx.newRun.mode === 'daily',
+  },
+  {
+    id: 'daily-streak-7', category: 'fun',
+    title: { fr: "Habitude d'acier", en: 'Iron habit' },
+    description: {
+      fr: 'Compléter 7 Défis du jour consécutifs',
+      en: 'Complete 7 Daily challenges in a row',
+    },
+    target: 7,
+    isUnlocked: (ctx) => ctx.dailyStreak >= 7,
+    progress: (ctx) => ctx.dailyStreak,
   },
 ];

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useRunStore } from '@/state/runStore';
 import { useSettings } from '@/state/settingsStore';
+import { loadPlayPrefs, savePlayPrefs } from '@/state/sessionPrefs';
 import { RunSession } from '@/ui/components/RunSession';
 import { Toggle } from '@/ui/components/Toggle';
 import { getAllKeyStats } from '@/db/keyStatsRepo';
@@ -53,33 +54,47 @@ export function PlayPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const paramMode = searchParams.get('mode') as PracticeTab | null;
 
-  const [tab, setTab] = useState<PracticeTab>(
-    paramMode && TABS.some((item) => item.id === paramMode) ? paramMode : 'standard',
-  );
-  const [language, setLanguage] = useState<ProseLanguage>(() =>
-    proseLanguageFor(profile.defaultLanguage, profile.uiLanguage),
-  );
-  const [length, setLength] = useState<TextLength | 'quote'>('short');
-  const [durationSec, setDurationSec] = useState<(typeof TIMED_DURATIONS)[number]>(30);
-  const [options, setOptions] = useState<TextOptions>(ALL_OPTIONS_ON);
-  const [suddenDeath, setSuddenDeath] = useState(false);
+  const savedPrefs = useMemo(() => loadPlayPrefs(), []);
+  const validParamMode = paramMode && TABS.some((item) => item.id === paramMode) ? paramMode : null;
+
+  const [selectedTab, setSelectedTab] = useState<PracticeTab>(savedPrefs?.tab ?? 'standard');
+  const [selectedLang, setSelectedLang] = useState<ProseLanguage | null>(savedPrefs?.language ?? null);
+  const tab: PracticeTab = validParamMode ?? selectedTab;
+  const language: ProseLanguage =
+    selectedLang ?? proseLanguageFor(profile.defaultLanguage, profile.uiLanguage);
+  const [length, setLength] = useState<TextLength | 'quote'>(savedPrefs?.length ?? 'short');
+  const [durationSec, setDurationSec] = useState<(typeof TIMED_DURATIONS)[number]>(savedPrefs?.durationSec ?? 30);
+  const [options, setOptions] = useState<TextOptions>(savedPrefs?.options ?? ALL_OPTIONS_ON);
+  const [suddenDeath, setSuddenDeath] = useState(savedPrefs?.suddenDeath ?? false);
   const [customRaw, setCustomRaw] = useState('');
   const [weakKeys, setWeakKeys] = useState<KeyWeakness[]>([]);
 
+  // Persist practice setup preferences across reloads (never persist transient custom tab)
+  const didMountRef = useRef(false);
   useEffect(() => {
-    setLanguage(proseLanguageFor(profile.defaultLanguage, profile.uiLanguage));
-  }, [profile.defaultLanguage, profile.uiLanguage]);
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+    savePlayPrefs({
+      tab: tab === 'custom' ? (savedPrefs?.tab ?? 'standard') : tab,
+      language: selectedLang ?? undefined,
+      length,
+      durationSec,
+      suddenDeath,
+      options,
+    });
+  }, [tab, selectedLang, length, durationSec, suddenDeath, options, savedPrefs?.tab]);
 
-  // If navigated directly with ?mode=weak (e.g. from Stats heatmap), open the tab cleanly
+  // If navigated directly with ?mode=weak (e.g. from Stats heatmap), clear stale finished run
   useEffect(() => {
-    if (paramMode && TABS.some((item) => item.id === paramMode)) {
-      setTab(paramMode);
+    if (validParamMode) {
       const currentStatus = useRunStore.getState().status;
       if (currentStatus === 'finished' || currentStatus === 'invalidated') {
         reset();
       }
     }
-  }, [paramMode, reset]);
+  }, [validParamMode, reset]);
 
   const loadWeakKeys = useCallback(() => {
     let active = true;
@@ -104,7 +119,7 @@ export function PlayPage() {
   const customReady = sanitizedCustom.length >= 20;
 
   const selectTab = (next: PracticeTab) => {
-    setTab(next);
+    setSelectedTab(next);
     if (searchParams.has('mode')) {
       const updated = new URLSearchParams(searchParams);
       updated.set('mode', next);
@@ -190,17 +205,23 @@ export function PlayPage() {
     );
   };
 
-  // Derive replay from the completed RunConfig + text so it stays accurate even after route navigation
+  // Replay restarts the exact same text (lets the player immediately race their new PB ghost);
+  // timed sprints generate a fresh stream since each sprint is a random word stream.
   const handleReplay = (_res: RunResult, prevConfig: RunConfig, prevText: string) => {
-    if (prevConfig.unranked && prevText.length > 0) {
-      start(prevConfig, prevText);
-      return;
-    }
     if (prevConfig.timeLimitSec) {
       const stream = buildTimedStream(prevConfig.language, prevConfig.options);
       if (stream.length > 0) start(prevConfig, stream);
       return;
     }
+    if (prevText.length > 0) {
+      start(prevConfig, prevText);
+      return;
+    }
+    void begin(prevConfig.textId);
+  };
+
+  // Next text picks a different corpus text while keeping the completed run's settings
+  const handleNext = (_res: RunResult, prevConfig: RunConfig) => {
     if (prevConfig.practiceKind === 'weak') {
       void getAllKeyStats()
         .then((stats) => {
@@ -237,6 +258,7 @@ export function PlayPage() {
     <RunSession
       matchesRun={matchesFreeProse}
       onReplay={handleReplay}
+      onNext={handleNext}
       onComplete={() => {
         if (tab === 'weak') loadWeakKeys();
       }}
@@ -269,7 +291,7 @@ export function PlayPage() {
                   key={l}
                   type="button"
                   aria-pressed={language === l}
-                  onClick={() => setLanguage(l)}
+                  onClick={() => setSelectedLang(l)}
                   className={`rounded-xl border px-4 py-2 font-bold transition-colors ${
                     language === l ? 'border-accent bg-accent/15 text-text' : 'border-line text-muted hover:text-text'
                   }`}

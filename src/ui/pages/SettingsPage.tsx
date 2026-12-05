@@ -45,19 +45,13 @@ export function SettingsPage() {
   const update = useSettings((s) => s.update);
   const load = useSettings((s) => s.load);
   const push = useToasts((s) => s.push);
-  const [pseudo, setPseudo] = useState(profile.pseudo);
-  const [timeoutInput, setTimeoutInput] = useState(String(profile.focusTimeoutSec));
+  const [pseudoDraft, setPseudoDraft] = useState<string | null>(null);
+  const [timeoutDraft, setTimeoutDraft] = useState<string | null>(null);
+  const pseudo = pseudoDraft ?? profile.pseudo;
+  const timeoutInput = timeoutDraft ?? String(profile.focusTimeoutSec);
   const [confirming, setConfirming] = useState(false);
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    setPseudo(profile.pseudo);
-  }, [profile.pseudo]);
-
-  useEffect(() => {
-    setTimeoutInput(String(profile.focusTimeoutSec));
-  }, [profile.focusTimeoutSec]);
 
   useEffect(
     () => () => {
@@ -68,18 +62,16 @@ export function SettingsPage() {
 
   const savePseudo = () => {
     const clean = pseudo.trim().slice(0, 30);
+    setPseudoDraft(null);
     if (clean.length > 0 && clean !== profile.pseudo) void update({ pseudo: clean });
-    else setPseudo(profile.pseudo);
   };
 
   const commitTimeout = () => {
     const parsed = Number(timeoutInput.trim());
+    setTimeoutDraft(null);
     if (Number.isFinite(parsed) && timeoutInput.trim() !== '') {
       const clamped = Math.min(60, Math.max(1, Math.round(parsed)));
-      setTimeoutInput(String(clamped));
       if (clamped !== profile.focusTimeoutSec) void update({ focusTimeoutSec: clamped });
-    } else {
-      setTimeoutInput(String(profile.focusTimeoutSec));
     }
   };
 
@@ -134,6 +126,8 @@ export function SettingsPage() {
     try {
       localStorage.removeItem('dacty:theme');
       localStorage.removeItem('dacty:lang');
+      localStorage.removeItem('dacty:playPrefs');
+      localStorage.removeItem('dacty:devPrefs');
     } catch {
       // storage unavailable
     }
@@ -155,7 +149,7 @@ export function SettingsPage() {
         <input
           aria-label={t('settings.pseudo')}
           value={pseudo}
-          onChange={(e) => setPseudo(e.target.value)}
+          onChange={(e) => setPseudoDraft(e.target.value)}
           onBlur={savePseudo}
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
           maxLength={30}
@@ -303,7 +297,7 @@ export function SettingsPage() {
           min={1}
           max={60}
           value={timeoutInput}
-          onChange={(e) => setTimeoutInput(e.target.value)}
+          onChange={(e) => setTimeoutDraft(e.target.value)}
           onBlur={commitTimeout}
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
           className="w-20 rounded-lg border border-line bg-bg px-3 py-1.5 text-right"

@@ -120,32 +120,59 @@ export function pickWeakKeysText(
   return { entry: picked.entry, text: picked.text };
 }
 
+function stripInvisibleAndControls(input: string): string {
+  let out = '';
+  for (let i = 0; i < input.length; i++) {
+    const code = input.charCodeAt(i);
+    if (code === 0x0a) {
+      out += '\n';
+      continue;
+    }
+    // Strip C0/C1 control chars, soft hyphen, zero-width / bidi / BOM / variation selectors
+    if (
+      code < 0x20 ||
+      (code >= 0x7f && code <= 0x9f) ||
+      code === 0x00ad ||
+      (code >= 0x200b && code <= 0x200f) ||
+      (code >= 0x202a && code <= 0x202e) ||
+      (code >= 0x2060 && code <= 0x206f) ||
+      (code >= 0xfe00 && code <= 0xfe0f) ||
+      code === 0xfeff
+    ) {
+      continue;
+    }
+    out += input[i];
+  }
+  return out;
+}
+
 /**
  * Sanitizes user-pasted custom text so every character is typeable on a standard
  * keyboard and safe for the engine (preserves relative code indentation).
  */
 export function sanitizeCustomText(raw: string, maxChars = 5000): string {
   // Pre-slice bounded raw input so pasting multi-MB blobs never freezes the UI
-  const cleaned = raw
-    .slice(0, maxChars * 4)
-    .normalize('NFC')
-    .replace(/\r\n?|\u2028|\u2029/g, '\n')
-    .replace(/\t/g, '  ')
-    // Replace Unicode spaces (NBSP, narrow NBSP, thin space, etc.) with ASCII space
-    .replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, ' ')
-    // Replace typographic punctuation & ligatures with standard keyboard equivalents
-    .replace(/[«»‹›“”„‟]/g, '"')
-    .replace(/[’‘ʼ]/g, "'")
-    .replace(/[—–]/g, '-')
-    .replace(/…/g, '...')
-    .replace(/œ/g, 'oe')
-    .replace(/Œ/g, 'Oe')
-    .replace(/æ/g, 'ae')
-    .replace(/Æ/g, 'Ae')
-    // Strip astral chars (emoji), BMP symbol/emoji blocks, invisible format/bidi/variation chars, C0/C1 controls
-    .replace(/[\u{10000}-\u{10FFFF}]/gu, '')
-    .replace(/[\u2300-\u27BF\u2B00-\u2BFF]/g, '')
-    .replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFE00-\uFE0F\uFEFF]/g, '');
+  const cleaned = stripInvisibleAndControls(
+    raw
+      .slice(0, maxChars * 4)
+      .normalize('NFC')
+      .replace(/\r\n?|\u2028|\u2029/g, '\n')
+      .replace(/\t/g, '  ')
+      // Replace Unicode spaces (NBSP, narrow NBSP, thin space, etc.) with ASCII space
+      .replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, ' ')
+      // Replace typographic punctuation & ligatures with standard keyboard equivalents
+      .replace(/[«»‹›“”„‟]/g, '"')
+      .replace(/[’‘ʼ]/g, "'")
+      .replace(/[—–]/g, '-')
+      .replace(/…/g, '...')
+      .replace(/œ/g, 'oe')
+      .replace(/Œ/g, 'Oe')
+      .replace(/æ/g, 'ae')
+      .replace(/Æ/g, 'Ae')
+      // Strip astral chars (emoji) and BMP symbol/emoji blocks
+      .replace(/[\u{10000}-\u{10FFFF}]/gu, '')
+      .replace(/[\u2300-\u27BF\u2B00-\u2BFF]/g, ''),
+  );
 
   const lines = cleaned
     .split('\n')

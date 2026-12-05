@@ -9,6 +9,7 @@ import { setUiLanguage } from '@/test/i18n';
 import { DevPage } from './DevPage';
 
 beforeEach(async () => {
+  localStorage.clear();
   await Promise.all(db.tables.map((t) => t.clear()));
   useRunStore.getState().reset();
   setUiLanguage('fr');
@@ -30,5 +31,16 @@ describe('DevPage', () => {
     expect(state.config?.mode).toBe('free');
     expect(state.config?.language).toBe('ts');
     expect(state.typing?.text).toContain('\n'); // raw code, multi-line preserved
+  });
+
+  it('mémorise le langage et la longueur choisis entre deux visites', async () => {
+    const { unmount } = render(<MemoryRouter><DevPage /></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Rust' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Programme' }));
+    unmount();
+
+    render(<MemoryRouter><DevPage /></MemoryRouter>);
+    expect(screen.getByRole('button', { name: 'Rust' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Programme' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

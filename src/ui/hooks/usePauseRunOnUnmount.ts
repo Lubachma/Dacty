@@ -8,7 +8,9 @@ import { useRunStore } from '@/state/runStore';
  */
 export function usePauseRunOnUnmount(active = true): void {
   const activeRef = useRef(active);
-  activeRef.current = active;
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
   useEffect(
     () => () => {
       if (activeRef.current) useRunStore.getState().pause();

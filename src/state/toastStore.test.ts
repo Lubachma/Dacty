@@ -28,4 +28,12 @@ describe('toastStore', () => {
     expect(titles).toEqual(['b', 'c', 'd']);
     vi.useRealTimers();
   });
+
+  it('ne ferme pas automatiquement un toast persistant', () => {
+    vi.useFakeTimers();
+    useToasts.getState().push({ title: 'Update', kind: 'info', persistent: true });
+    vi.advanceTimersByTime(60_000);
+    expect(useToasts.getState().toasts).toHaveLength(1);
+    vi.useRealTimers();
+  });
 });

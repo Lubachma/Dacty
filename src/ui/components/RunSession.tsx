@@ -31,6 +31,8 @@ interface RunSessionProps {
   ranked?: boolean;
   /** Invoked when clicking Replay on ResultsScreen (receives completed config and text). */
   onReplay: (result: RunResult, config: RunConfig, text: string) => void;
+  /** Optional "Next text" action for Free / Dev fixed-text runs (omitted on unranked/timed/Challenger/Daily). */
+  onNext?: (result: RunResult, config: RunConfig, text: string) => void;
   /** Optional side-effect when a run completes (e.g. refreshing Challenger/Daily progress). */
   onComplete?: (result: RunResult) => void;
   /** Setup view rendered when no matching run is active. */
@@ -42,6 +44,7 @@ export function RunSession({
   allowRestart = true,
   ranked = false,
   onReplay,
+  onNext,
   onComplete,
   children,
 }: RunSessionProps) {
@@ -64,43 +67,48 @@ export function RunSession({
   const profile = useSettings((s) => s.profile);
   const push = useToasts((s) => s.push);
   const t = useT();
-  const [ghost, setGhost] = useState<GhostRecord | null>(null);
-  const [ghostCursor, setGhostCursor] = useState<number | null>(null);
+  const [ghostEntry, setGhostEntry] = useState<{ runId: number; record: GhostRecord } | null>(null);
+  const [ghostCursorEntry, setGhostCursorEntry] = useState<{ runId: number; cursor: number } | null>(null);
 
   const isOwned = config !== null && matchesRun(config);
   useFocusGuard(isOwned);
   usePauseRunOnUnmount(isOwned);
 
-  // Load PB ghost for fixed-text ranked/free/daily runs (clear synchronously to avoid stale flash)
+  const textLen = typing?.text.length ?? 0;
+  const startedAt = typing?.startedAt ?? null;
+  const ghostEligible =
+    isOwned && config !== null && textLen > 0 && !config.unranked && !config.timeLimitSec && profile.showGhost;
+  // Derived synchronously by runId so stale ghosts from previous runs never flash for a frame
+  const ghost = ghostEligible && ghostEntry?.runId === runId ? ghostEntry.record : null;
+  const ghostCursor =
+    ghost && startedAt !== null && ghostCursorEntry?.runId === runId ? ghostCursorEntry.cursor : null;
+
+  // Load PB ghost for fixed-text ranked/free/daily runs
   useEffect(() => {
-    setGhost(null);
-    setGhostCursor(null);
-    if (!isOwned || !config || !typing || config.unranked || config.timeLimitSec || !profile.showGhost) {
-      return;
-    }
+    if (!ghostEligible || !config) return;
     let active = true;
-    const textLen = typing.text.length;
     const expectedTextId = config.textId;
+    const targetRunId = runId;
     void getGhost(ghostKey(config.mode, config.language, config.textId, config.options))
       .then((record) => {
         if (!active) return;
         const textMatches = !record?.textId || record.textId === expectedTextId;
-        setGhost(record && textMatches && record.splits.length === textLen ? record : null);
+        if (record && textMatches && record.splits.length === textLen) {
+          setGhostEntry({ runId: targetRunId, record });
+        }
       })
-      .catch(() => {
-        if (active) setGhost(null);
-      });
+      .catch(() => { /* IndexedDB unavailable */ });
     return () => {
       active = false;
     };
-  }, [isOwned, runId, config, typing?.text.length, profile.showGhost]);
+  }, [ghostEligible, runId, config, textLen]);
 
   // Advance PB ghost cursor & check timed sprint expiration on a crisp 100ms clock
   useEffect(() => {
-    if (!isOwned || status !== 'running' || !typing || typing.startedAt === null) {
-      if (!ghost || !typing || typing.startedAt === null) setGhostCursor(null);
+    if (!isOwned || status !== 'running' || startedAt === null) {
       return undefined;
     }
+    const targetRunId = runId;
     const tick = () => {
       const state = useRunStore.getState();
       if (!state.typing || state.status !== 'running') return;
@@ -111,13 +119,17 @@ export function RunSession({
       }
       if (ghost) {
         const nextCursor = ghostCursorAt(ghost.splits, elapsed);
-        setGhostCursor((prev) => (prev === nextCursor ? prev : nextCursor));
+        setGhostCursorEntry((prev) =>
+          prev?.runId === targetRunId && prev.cursor === nextCursor
+            ? prev
+            : { runId: targetRunId, cursor: nextCursor },
+        );
       }
     };
     tick();
     const id = setInterval(tick, 100);
     return () => clearInterval(id);
-  }, [isOwned, status, typing?.startedAt, ghost, finishTimed]);
+  }, [isOwned, status, startedAt, runId, ghost, finishTimed]);
 
   useEffect(() => {
     if (!result || !isOwned || runId === lastNotifiedRunId) return;
@@ -156,12 +168,14 @@ export function RunSession({
   };
 
   if (status === 'finished' && result) {
+    const canNext = Boolean(onNext) && !config.unranked && !config.timeLimitSec;
     return (
       <ResultsScreen
         result={result}
         config={config}
         source={config.source}
         onReplay={() => onReplay(result, config, typing?.text ?? '')}
+        onNext={canNext && onNext ? () => onNext(result, config, typing?.text ?? '') : undefined}
         onExit={reset}
       />
     );

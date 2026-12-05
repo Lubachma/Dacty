@@ -13,9 +13,9 @@ beforeEach(async () => {
 });
 
 describe('AchievementsPage', () => {
-  it('affiche les 28 succès et le compteur de déblocage', async () => {
+  it('affiche les 32 succès et le compteur de déblocage', async () => {
     render(<MemoryRouter><AchievementsPage /></MemoryRouter>);
-    expect(await screen.findByText('1 / 28')).toBeInTheDocument();
+    expect(await screen.findByText('1 / 32')).toBeInTheDocument();
     expect(screen.getByText('Échauffement')).toBeInTheDocument();
     expect(screen.getByText('Inhumain')).toBeInTheDocument();
     // "Challenger" appears twice: section title and the "Challenger" achievement

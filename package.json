@@ -2,7 +2,7 @@
   "name": "dacty",
   "private": true,
   "version": "0.1.0",
-  "description": "Typing speedrun trainer: free practice, C/Python code mode, ranked Challenger league and achievements — 100% local",
+  "description": "Typing speedrun trainer: free practice, C/Python/TS/Rust/Bash code mode, Daily challenge, ranked Challenger league, weak-keys heatmap and offline PWA — 100% local",
   "author": "Ludovic Bachmann",
   "license": "MIT",
   "repository": {
@@ -19,6 +19,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "lint": "eslint .",
     "validate:corpus": "node scripts/validateCorpus.mjs",
     "prebuild": "node scripts/validateCorpus.mjs"
   },
@@ -32,6 +34,8 @@
     "zustand": "^5.0.5"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/vite": "^4.1.0",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.3.0",
@@ -40,10 +44,15 @@
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.4.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "fake-indexeddb": "^6.0.0",
+    "globals": "^17.15.0",
     "jsdom": "^26.1.0",
     "tailwindcss": "^4.1.0",
     "typescript": "~5.8.3",
+    "typescript-eslint": "^8.74.0",
     "vitest": "^3.1.0"
   }
 }

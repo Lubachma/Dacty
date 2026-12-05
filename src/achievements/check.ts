@@ -1,7 +1,9 @@
 import { db } from '@/db/db';
 import { allRuns } from '@/db/runsRepo';
 import { getProgress } from '@/db/challengerRepo';
+import { allDailyRecords } from '@/db/dailyRepo';
 import type { ChallengerProgress, RunRecord } from '@/db/types';
+import { computeDailyStreak } from '@/game/dailyDates';
 import { ALL_LANGUAGES, type Language } from '@/texts/types';
 import {
   ACHIEVEMENTS, type AchievementContext, type AchievementDef,
@@ -23,9 +25,14 @@ export function computeStreak(dates: number[], now: number): number {
   return streak;
 }
 
-export async function buildContext(newRun: RunRecord, now = newRun.date): Promise<AchievementContext> {
-  const [runs, ...progressList] = await Promise.all([
+export async function buildContext(
+  newRun: RunRecord,
+  now = newRun.date,
+  extra?: { suddenDeath?: boolean },
+): Promise<AchievementContext> {
+  const [runs, dailies, ...progressList] = await Promise.all([
     allRuns(),
+    allDailyRecords(),
     ...ALL_LANGUAGES.map((lang) => getProgress(lang)),
   ]);
   const progress = Object.fromEntries(
@@ -36,6 +43,8 @@ export async function buildContext(newRun: RunRecord, now = newRun.date): Promis
     runs,
     totalChars: runs.reduce((sum, r) => sum + r.chars, 0),
     streakDays: computeStreak(runs.map((r) => r.date), now),
+    dailyStreak: computeDailyStreak(dailies.map((d) => d.day), now),
+    suddenDeath: extra?.suddenDeath,
     progress,
     now,
   };

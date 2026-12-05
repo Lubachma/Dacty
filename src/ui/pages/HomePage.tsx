@@ -3,7 +3,9 @@ import { Link } from 'react-router';
 import { motion } from 'framer-motion';
 import { recentRuns } from '@/db/runsRepo';
 import { getProgress } from '@/db/challengerRepo';
-import type { ChallengerProgress, RunRecord } from '@/db/types';
+import { allDailyRecords } from '@/db/dailyRepo';
+import type { ChallengerProgress, DailyRecord, RunRecord } from '@/db/types';
+import { computeDailyStreak, dailyDayKey } from '@/game/dailyDates';
 import { TierBadge } from '@/ui/components/TierBadge';
 import { useSettings } from '@/state/settingsStore';
 import { useDateFormatter, useT } from '@/i18n';
@@ -42,13 +44,15 @@ export function HomePage() {
   const dateFmt = useDateFormatter({ dateStyle: 'short', timeStyle: 'short' });
   const [progress, setProgress] = useState<Partial<Record<Language, ChallengerProgress>>>({});
   const [recent, setRecent] = useState<RunRecord[]>([]);
+  const [dailyRecords, setDailyRecords] = useState<DailyRecord[]>([]);
 
   useEffect(() => {
     let active = true;
     void Promise.all([
       Promise.all(ALL_LANGUAGES.map((lang) => getProgress(lang).catch(() => null))),
       recentRuns(5).catch(() => [] as RunRecord[]),
-    ]).then(([progressList, list]) => {
+      allDailyRecords().catch(() => [] as DailyRecord[]),
+    ]).then(([progressList, list, dailies]) => {
       if (!active) return;
       const next: Partial<Record<Language, ChallengerProgress>> = {};
       ALL_LANGUAGES.forEach((lang, i) => {
@@ -56,11 +60,18 @@ export function HomePage() {
       });
       setProgress(next);
       setRecent(list);
+      setDailyRecords(dailies);
     });
     return () => {
       active = false;
     };
   }, []);
+
+  const today = dailyDayKey();
+  const todayBestWpm = dailyRecords
+    .filter((d) => d.day === today)
+    .reduce((max, d) => Math.max(max, d.bestWpm), 0);
+  const dailyStreak = computeDailyStreak(dailyRecords.map((d) => d.day));
 
   const modeLabel = (mode: RunRecord['mode']) =>
     mode === 'challenger'
@@ -115,6 +126,20 @@ export function HomePage() {
         {ALL_LANGUAGES.map((lang) => (
           <LeagueMini key={lang} lang={lang} label={t(LEAGUE_KEYS[lang])} progress={progress[lang] ?? null} />
         ))}
+        <Link
+          to="/daily"
+          className="grid grid-cols-[1fr_auto_auto] items-center gap-3 rounded-xl border border-accent/40 bg-surface px-4 py-3 backdrop-blur transition-colors hover:border-accent"
+        >
+          <span className="font-semibold text-accent">{t('home.dailyMode')}</span>
+          <span className="text-sm text-muted">
+            {todayBestWpm > 0
+              ? t('home.dailyDone', { wpm: todayBestWpm.toFixed(1) })
+              : t('home.dailyTodo')}
+          </span>
+          <span className="min-w-16 text-right font-type font-bold">
+            {dailyStreak}{t('unit.day')}
+          </span>
+        </Link>
       </section>
 
       {recent.length > 0 && (

@@ -28,7 +28,8 @@ export function DailyPage() {
   const t = useT();
   const shortDayFmt = useDateFormatter({ day: '2-digit', month: '2-digit' });
   const [today, setToday] = useState(() => dailyDayKey());
-  const [language, setLanguage] = useState<Language>(profile.defaultLanguage);
+  const [selectedLang, setSelectedLang] = useState<Language | null>(null);
+  const language: Language = selectedLang ?? profile.defaultLanguage;
   const [todayRecord, setTodayRecord] = useState<DailyRecord | null>(null);
   const [allRecords, setAllRecords] = useState<DailyRecord[]>([]);
 
@@ -49,10 +50,6 @@ export function DailyPage() {
   }, [today]);
 
   const entry = getDailyText(language, today);
-
-  useEffect(() => {
-    setLanguage(profile.defaultLanguage);
-  }, [profile.defaultLanguage]);
 
   const refresh = useCallback(() => {
     let active = true;
@@ -113,7 +110,7 @@ export function DailyPage() {
               key={l}
               type="button"
               aria-pressed={language === l}
-              onClick={() => setLanguage(l)}
+              onClick={() => setSelectedLang(l)}
               className={`rounded-xl border px-3.5 py-1.5 text-sm font-bold transition-colors ${
                 language === l ? 'border-accent bg-accent/15 text-text' : 'border-line text-muted hover:text-text'
               }`}

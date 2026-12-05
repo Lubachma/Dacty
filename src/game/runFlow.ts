@@ -162,7 +162,7 @@ export async function completeRun(state: TypingState, config: RunConfig, now: nu
 
       await recordKeyStats(keyDeltas);
 
-      const ctx = await buildContext(run, now);
+      const ctx = await buildContext(run, now, { suddenDeath: config.suddenDeath });
       const newAchievements = await unlockNew(ctx);
 
       return { run, timeline, newAchievements, tierUp, progress, newRecords };

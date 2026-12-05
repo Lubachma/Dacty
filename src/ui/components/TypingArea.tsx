@@ -112,12 +112,14 @@ export function TypingArea({
     [state.text, codeLanguage],
   );
 
-  cursorRef.current = state.cursor;
-  ghostCursorRef.current = ghostCursor;
-  caretStyleRef.current = caretStyle;
-  disabledRef.current = disabled;
-  onBackspaceRef.current = onBackspace;
-  onBackspaceWordRef.current = onBackspaceWord;
+  useLayoutEffect(() => {
+    cursorRef.current = state.cursor;
+    ghostCursorRef.current = ghostCursor;
+    caretStyleRef.current = caretStyle;
+    disabledRef.current = disabled;
+    onBackspaceRef.current = onBackspace;
+    onBackspaceWordRef.current = onBackspaceWord;
+  });
 
   // Native beforeinput listener for Android soft keyboards (keyCode 229 on Backspace).
   // React's synthetic onBeforeInput does not fire for native deleteContentBackward events.
@@ -247,6 +249,7 @@ export function TypingArea({
     <div className="flex flex-col gap-2">
       <div
         ref={containerRef}
+        role="presentation"
         data-testid="typing-area"
         onClick={() => {
           if (disabled && onResume) onResume();

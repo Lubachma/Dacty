@@ -57,10 +57,16 @@ const PRECACHE_URLS = ${JSON.stringify(precacheUrls, null, 2)};
 
 self.addEventListener('install', (event) => {
   // Do NOT call skipWaiting() here: keep active tabs on their matching lazy chunk cache
-  // until all tabs close, avoiding broken dynamic imports mid-session on deploy.
+  // until the user confirms an update or all tabs close.
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)),
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
@@ -97,16 +103,17 @@ self.addEventListener('fetch', (event) => {
             event.waitUntil(caches.open(CACHE_NAME).then((c) => c.put(INDEX_URL, copy)));
             return res;
           }
-          return (await caches.match(INDEX_URL)) || res;
+          return (await caches.match(INDEX_URL, { ignoreVary: true })) || res;
         })
-        .catch(async () => (await caches.match(INDEX_URL)) || Response.error()),
+        .catch(async () => (await caches.match(INDEX_URL, { ignoreVary: true })) || Response.error()),
     );
     return;
   }
 
-  // Same-origin static/hashed assets: cache-first with network fallback
+  // Same-origin static/hashed assets: cache-first with network fallback.
+  // ignoreVary ensures <script crossorigin> / <link crossorigin> requests always hit precached entries.
   event.respondWith(
-    caches.match(request).then(
+    caches.match(request, { ignoreVary: true }).then(
       (cached) =>
         cached ||
         fetch(request).then((res) => {
@@ -155,7 +162,7 @@ export default defineConfig(({ mode }) => {
       globals: true,
       setupFiles: ['src/test/setup.ts'],
       css: false,
-      exclude: ['**/node_modules/**', '**/.worktrees/**'],
+      exclude: ['**/node_modules/**', '**/.worktrees/**', '**/e2e/**'],
     },
   };
 });

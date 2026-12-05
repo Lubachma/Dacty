@@ -14,21 +14,39 @@ export function ToastHost() {
     >
       <AnimatePresence>
         {toasts.map((toast) => (
-          <motion.button
+          <motion.div
             key={toast.id}
-            type="button"
-            onClick={() => dismiss(toast.id)}
             initial={{ opacity: 0, x: 60 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 60 }}
-            className="pointer-events-auto rounded-xl border border-line bg-surface p-4 text-left shadow-lg backdrop-blur"
+            className="pointer-events-auto relative rounded-xl border border-line bg-surface p-4 pr-9 text-left shadow-lg backdrop-blur"
           >
+            <button
+              type="button"
+              aria-label={t('toast.close')}
+              onClick={() => dismiss(toast.id)}
+              className="absolute top-2.5 right-2.5 rounded-md px-1.5 py-0.5 text-xs text-muted transition-colors hover:text-text"
+            >
+              ×
+            </button>
             <p className="text-xs font-semibold uppercase tracking-wide text-accent">
               {toast.kind === 'achievement' ? t('toast.achievement') : t('toast.info')}
             </p>
             <p className="font-bold">{toast.title}</p>
             {toast.description && <p className="text-sm text-muted">{toast.description}</p>}
-          </motion.button>
+            {toast.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  toast.action?.onClick();
+                  dismiss(toast.id);
+                }}
+                className="mt-2 rounded-lg bg-accent-strong px-3 py-1 text-xs font-bold text-white transition-opacity hover:opacity-90"
+              >
+                {toast.action.label}
+              </button>
+            )}
+          </motion.div>
         ))}
       </AnimatePresence>
     </div>

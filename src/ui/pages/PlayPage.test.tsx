@@ -11,6 +11,7 @@ import { ALL_OPTIONS_ON } from '@/texts/normalize';
 import { PlayPage } from './PlayPage';
 
 beforeEach(async () => {
+  localStorage.clear();
   await Promise.all(db.tables.map((t) => t.clear()));
   useRunStore.getState().reset();
   useSettings.setState((s) => ({ profile: { ...s.profile, defaultLanguage: 'en' } }));
@@ -86,5 +87,16 @@ describe('PlayPage', () => {
     await userEvent.click(screen.getByRole('button', { name: '15 s' }));
     await userEvent.click(screen.getByRole('button', { name: 'Démarrer' }));
     expect(useRunStore.getState().config?.timeLimitSec).toBe(15);
+  });
+
+  it('mémorise les préférences de session entre deux visites', async () => {
+    const { unmount } = render(<MemoryRouter><PlayPage /></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Contre-la-montre' }));
+    await userEvent.click(screen.getByRole('button', { name: '60 s' }));
+    unmount();
+
+    render(<MemoryRouter><PlayPage /></MemoryRouter>);
+    expect(screen.getByRole('button', { name: 'Contre-la-montre' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '60 s' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

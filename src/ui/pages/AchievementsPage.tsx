@@ -6,6 +6,8 @@ import { computeStreak } from '@/achievements/check';
 import { db } from '@/db/db';
 import { allRuns } from '@/db/runsRepo';
 import { getProgress } from '@/db/challengerRepo';
+import { allDailyRecords } from '@/db/dailyRepo';
+import { computeDailyStreak } from '@/game/dailyDates';
 import { localeFor, pick, useDateFormatter, useT, useUiLanguage } from '@/i18n';
 import type { TranslationKey } from '@/i18n/fr';
 import type { UiLanguage } from '@/i18n/types';
@@ -40,6 +42,7 @@ const EMPTY_CTX: AchievementContext = {
   runs: [],
   totalChars: 0,
   streakDays: 0,
+  dailyStreak: 0,
   progress: EMPTY_PROGRESS,
   now: 0,
 };
@@ -101,9 +104,10 @@ export function AchievementsPage() {
     let active = true;
     void (async () => {
       try {
-        const [runs, unlocks, ...progressList] = await Promise.all([
+        const [runs, unlocks, dailies, ...progressList] = await Promise.all([
           allRuns(),
           db.achievements.toArray(),
+          allDailyRecords(),
           ...ALL_LANGUAGES.map((l) => getProgress(l)),
         ]);
         if (!active) return;
@@ -118,6 +122,7 @@ export function AchievementsPage() {
           runs,
           totalChars: runs.reduce((s, r) => s + r.chars, 0),
           streakDays: computeStreak(runs.map((r) => r.date), now),
+          dailyStreak: computeDailyStreak(dailies.map((d) => d.day), now),
           progress,
           now,
         });

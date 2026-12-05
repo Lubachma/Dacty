@@ -29,6 +29,7 @@ export function StatsPage() {
   const [runs, setRuns] = useState<RunRecord[] | null>(null);
   const [keyStats, setKeyStats] = useState<KeyStatRecord[]>([]);
   const [filter, setFilter] = useState<LangFilter>('all');
+  const [now] = useState(() => Date.now());
 
   useEffect(() => {
     let active = true;
@@ -52,8 +53,8 @@ export function StatsPage() {
   const totalChars = filtered.reduce((s, r) => s + r.chars, 0);
   const mean = (f: (r: RunRecord) => number) =>
     filtered.length === 0 ? 0 : filtered.reduce((s, r) => s + f(r), 0) / filtered.length;
-  const streak = computeStreak(filtered.map((r) => r.date), Date.now());
-  const activeDays = dailyAverages(filtered, 30).filter((d) => d.runs > 0);
+  const streak = computeStreak(filtered.map((r) => r.date), now);
+  const activeDays = dailyAverages(filtered, 30, now).filter((d) => d.runs > 0);
 
   return (
     <div className="flex flex-col gap-8">

@@ -74,21 +74,13 @@ export function ChallengerPage() {
   const lang = useUiLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const paramLang = searchParams.get('lang') as Language | null;
-  const initialLang: Language =
-    paramLang && ALL_LANGUAGES.includes(paramLang) ? paramLang : profile.defaultLanguage;
-  const [language, setLanguage] = useState<Language>(initialLang);
+  const validParamLang = paramLang && ALL_LANGUAGES.includes(paramLang) ? paramLang : null;
+  const [selectedLang, setSelectedLang] = useState<Language | null>(null);
+  const language: Language = validParamLang ?? selectedLang ?? profile.defaultLanguage;
   const [progress, setProgress] = useState<ChallengerProgress | null>(null);
 
-  useEffect(() => {
-    if (paramLang && ALL_LANGUAGES.includes(paramLang)) {
-      setLanguage(paramLang);
-    } else {
-      setLanguage(profile.defaultLanguage);
-    }
-  }, [profile.defaultLanguage, paramLang]);
-
   const selectLanguage = (l: Language) => {
-    setLanguage(l);
+    setSelectedLang(l);
     if (searchParams.has('lang')) {
       const next = new URLSearchParams(searchParams);
       next.set('lang', l);

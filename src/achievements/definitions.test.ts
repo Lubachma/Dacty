@@ -25,7 +25,7 @@ const allEmptyProgress = (overrides: Partial<Record<Language, ChallengerProgress
 function ctx(patch: Partial<AchievementContext>): AchievementContext {
   const r = run({});
   return {
-    newRun: r, runs: [r], totalChars: 250, streakDays: 1,
+    newRun: r, runs: [r], totalChars: 250, streakDays: 1, dailyStreak: 0,
     progress: allEmptyProgress(),
     now: 1_000_000, ...patch,
   };
@@ -38,9 +38,9 @@ const def = (id: string) => {
 };
 
 describe('definitions', () => {
-  it('contient 28 succès aux ids uniques', () => {
-    expect(ACHIEVEMENTS).toHaveLength(28);
-    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(28);
+  it('contient 32 succès aux ids uniques', () => {
+    expect(ACHIEVEMENTS).toHaveLength(32);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(32);
   });
 
   it('chaque succès a un titre et une description en fr et en', () => {
@@ -145,5 +145,26 @@ describe('definitions', () => {
   it('marathon exige une run d\'au moins 800 caractères', () => {
     expect(def('marathon').isUnlocked(ctx({ newRun: run({ chars: 799 }) }))).toBe(false);
     expect(def('marathon').isUnlocked(ctx({ newRun: run({ chars: 800 }) }))).toBe(true);
+  });
+
+  it('sudden-death exige le mode Mort subite, 0 erreur et au moins 50 caractères', () => {
+    expect(def('sudden-death').isUnlocked(ctx({ suddenDeath: true, newRun: run({ errors: 0, chars: 50 }) }))).toBe(true);
+    expect(def('sudden-death').isUnlocked(ctx({ suddenDeath: false, newRun: run({ errors: 0, chars: 50 }) }))).toBe(false);
+    expect(def('sudden-death').isUnlocked(ctx({ suddenDeath: true, newRun: run({ errors: 0, chars: 49 }) }))).toBe(false);
+  });
+
+  it('dev-polyglot exige au moins une run dans chacun des 5 langages de code', () => {
+    const partial = ['c', 'python', 'ts', 'rust'].map((language) => run({ language: language as Language }));
+    expect(def('dev-polyglot').isUnlocked(ctx({ runs: partial }))).toBe(false);
+    expect(def('dev-polyglot').progress?.(ctx({ runs: partial }))).toBe(4);
+    const full = [...partial, run({ language: 'bash' })];
+    expect(def('dev-polyglot').isUnlocked(ctx({ runs: full }))).toBe(true);
+  });
+
+  it('daily-first et daily-streak-7 valident le défi du jour', () => {
+    expect(def('daily-first').isUnlocked(ctx({ newRun: run({ mode: 'free' }) }))).toBe(false);
+    expect(def('daily-first').isUnlocked(ctx({ newRun: run({ mode: 'daily' }) }))).toBe(true);
+    expect(def('daily-streak-7').isUnlocked(ctx({ dailyStreak: 6 }))).toBe(false);
+    expect(def('daily-streak-7').isUnlocked(ctx({ dailyStreak: 7 }))).toBe(true);
   });
 });
